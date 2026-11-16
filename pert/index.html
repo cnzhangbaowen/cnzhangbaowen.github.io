@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PERT Schedule Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a jobsite drawing sheet. Editable network and three-point inputs on the left, the PERT normal curve on the right, results strip across the top. */
+:root{
+  --paper:#f3f4f1; --panel:#ffffff; --ink:#1c2328; --muted:#5d6970; --line:#cfd5d3;
+  --crit:#c8870a; --crit-soft:#f6e3b4; --ok:#2f7d6b; --late:#b8452f; --steel:#35566e;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#14191c; --panel:#1d2428; --ink:#e8ecea; --muted:#9aa6aa; --line:#374248;
+    --crit:#eba91f; --crit-soft:#4a3a12; --ok:#58b59f; --late:#e3745c; --steel:#8fb4cf;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#14191c; --panel:#1d2428; --ink:#e8ecea; --muted:#9aa6aa; --line:#374248;
+  --crit:#eba91f; --crit-soft:#4a3a12; --ok:#58b59f; --late:#e3745c; --steel:#8fb4cf;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45}
+.wrap{max-width:1320px;margin:0 auto;padding:20px 20px 40px;display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+h1{font-family:var(--display);font-weight:700;font-size:40px;line-height:1;margin:0;letter-spacing:.01em;text-wrap:balance}
+.sub{color:var(--muted);margin:6px 0 0;max-width:62ch}
+h2{font-family:var(--display);font-weight:600;font-size:22px;margin:0;letter-spacing:.03em;text-transform:uppercase}
+h3{font:600 13px var(--body);margin:6px 0 0;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.examples{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
+.btn{font:500 15px var(--body);padding:7px 13px;border-radius:6px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--crit);border-color:var(--crit);color:#1c1503;font-weight:600}
+.btn:disabled{opacity:.4;cursor:default}
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+.tile .k{font-size:13px;color:var(--muted)}
+.tile .v{font-family:var(--mono);font-weight:600;font-size:28px;font-variant-numeric:tabular-nums;line-height:1.15;overflow-wrap:anywhere}
+.tile .v.path{font-size:21px;line-height:1.55}
+.tile .n{font-size:12.5px;color:var(--muted)}
+.tile.key{border-color:var(--ink);border-width:1.5px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.panel-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px 12px;flex-wrap:wrap}
+.hint{font-size:13.5px;color:var(--muted)}
+.formula{font-family:var(--mono);font-size:13.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 24px}
+svg{display:block;width:100%;height:auto}
+.netbox{overflow-x:auto}
+.btn:focus-visible,input:focus-visible,.node:focus-visible{outline:3px solid var(--steel);outline-offset:2px}
+.promise{display:flex;flex-direction:column;gap:4px}
+.promise label{font-weight:600}
+.promise output{font-family:var(--mono);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--crit)}
+.tablebox{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{padding:5px 4px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-weight:600;color:var(--muted);font-size:12.5px;text-transform:uppercase;letter-spacing:.04em}
+th.sym{text-transform:none}
+td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+td input{font:500 14.5px var(--mono);padding:4px 5px;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--ink)}
+td input[type=number]{width:50px;text-align:right}
+td input.name{width:132px;font-family:var(--body)}
+td input.pred{width:66px;text-transform:uppercase}
+tr.bad td input{border-color:var(--late)}
+tr.crit td{background:var(--crit-soft)}
+tr.crit td.flag{font-weight:600}
+.del{font:500 14px var(--body);width:28px;height:28px;border-radius:5px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}
+.del:hover{color:var(--late);border-color:var(--late)}
+.del:disabled{opacity:.35;cursor:default}
+.rowbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.msg{color:var(--late);font-size:14px;min-height:1.2em}
+.zline{display:flex;flex-wrap:wrap;gap:6px 22px;font-family:var(--mono);font-size:15.5px;font-variant-numeric:tabular-nums}
+.zline b{font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--muted)}
+.sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+/* svg text + marks */
+.t-ink{fill:var(--ink)} .t-muted{fill:var(--muted)}
+.node{cursor:pointer}
+.node rect.box{fill:var(--panel);stroke:var(--ink);stroke-width:1.5}
+.node.on rect.box{fill:var(--crit-soft);stroke:var(--crit);stroke-width:3}
+.node.sel rect.box{stroke:var(--steel);stroke-width:4;stroke-dasharray:7 4}
+.edge{stroke:var(--line);stroke-width:2.5;fill:none}
+.edge.on{stroke:var(--crit);stroke-width:5}
+.endc{fill:var(--panel);stroke:var(--ink);stroke-width:1.5}
+.axis{stroke:var(--line);stroke-width:1}
+.n-ok{fill:var(--ok);fill-opacity:.45} .n-late{fill:var(--late);fill-opacity:.32}
+.ncurve{fill:none;stroke:var(--ink);stroke-width:2}
+.l-mu{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 4}
+.l-sig{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 4}
+.l-prom{stroke:var(--ink);stroke-width:2.5}
+@media (max-width:980px){.grid{grid-template-columns:1fr}.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:520px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:32px}.tile .v{font-size:23px}.tile .v.path{font-size:18px}}
+</style>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>PERT Schedule Explorer</h1>
+      <p class="sub">The expected durations add up to <span id="sub-mu">32.0</span> days. PERT turns the three-point estimates into the chance of finishing by any promised day.</p>
+    </div>
+    <div class="examples">
+      <span>Load an example:</span>
+      <button class="btn" id="case-boone" type="button">Trailhead pavilion, Boone NC</button>
+      <button class="btn" id="case-classic" type="button">Classic A–G network</button>
+    </div>
+  </header>
+
+  <section class="tiles" aria-live="polite">
+    <div class="tile"><div class="k">Critical path</div><div class="v path" id="t-path">–</div><div class="n">longest path by expected time</div></div>
+    <div class="tile"><div class="k">Expected finish μ</div><div class="v" id="t-mu">–</div><div class="n">days, sum of t<sub>e</sub> on the path</div></div>
+    <div class="tile"><div class="k">Path variance σ²</div><div class="v" id="t-var">–</div><div class="n">sum of critical variances</div></div>
+    <div class="tile"><div class="k">Standard deviation σ</div><div class="v" id="t-sd">–</div><div class="n">days</div></div>
+    <div class="tile key"><div class="k">On time at promise</div><div class="v" id="t-ontime">–</div><div class="n" id="t-ontime-n">P(T ≤ promise)</div></div>
+    <div class="tile"><div class="k">Day for 80% confidence</div><div class="v" id="t-p80">–</div><div class="n">μ + 0.84σ</div></div>
+  </section>
+
+  <div class="grid">
+    <section class="panel">
+      <div class="panel-head"><h2>Network</h2><span class="hint" id="linkhint">Click one activity, then the one that follows it, to add or remove a link.</span></div>
+      <div class="netbox"><svg id="net" viewBox="0 0 800 330" role="group" aria-label="Activity-on-node network, critical path highlighted"></svg></div>
+      <div class="tablebox">
+        <table>
+          <thead><tr><th>ID</th><th>Activity</th><th title="Predecessors">Pred.</th><th class="num sym" title="Optimistic">a</th><th class="num sym" title="Most likely">m</th><th class="num sym" title="Pessimistic">b</th><th class="num sym">t<sub>e</sub></th><th class="num sym">σ²</th><th>Slack</th><th><span hidden>Remove</span></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="rowbar">
+        <button class="btn primary" id="add" type="button">Add activity</button>
+        <div class="formula"><span>a optimistic · m most likely · b pessimistic</span><span>tₑ = (a + 4m + b) / 6</span><span>σ² = ((b − a) / 6)²</span></div>
+      </div>
+      <div class="msg" id="msg" role="alert"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Finish probability</h2><span class="hint">Shaded area left of the promise = chance of finishing on time.</span></div>
+      <svg id="curve" viewBox="0 0 760 312" role="img" aria-label="Normal curve of project finish day with the area left of the promised day shaded"></svg>
+      <div class="legend">
+        <span><span class="sw" style="background:var(--ok)"></span>finish by the promise</span>
+        <span><span class="sw" style="background:var(--late)"></span>finish late</span>
+        <span>dashed line: expected finish μ</span>
+      </div>
+      <div class="promise">
+        <label for="prom">Promised finish to the owner: <output id="prom-out">day 32</output></label>
+        <input type="range" id="prom" min="18" max="46" step="0.5" value="32">
+      </div>
+      <div class="zline" aria-live="polite">
+        <span id="z-eq">z = –</span>
+        <span id="z-p">P = –</span>
+      </div>
+      <h3 id="paths-title">All paths through the network</h3>
+      <div class="tablebox">
+        <table>
+          <thead><tr><th>Path</th><th class="num sym">LENGTH Σt<sub>e</sub></th><th class="num sym">VARIANCE Σσ²</th><th>Status</th></tr></thead>
+          <tbody id="paths"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var EXAMPLES={
+ classic:[
+  {id:'A',name:'Activity A',pred:[],a:3,m:4,b:11},
+  {id:'B',name:'Activity B',pred:['A'],a:4,m:6,b:14},
+  {id:'C',name:'Activity C',pred:['A'],a:5,m:10,b:15},
+  {id:'D',name:'Activity D',pred:['B'],a:2,m:5,b:14},
+  {id:'E',name:'Activity E',pred:['B','C'],a:4,m:11,b:12},
+  {id:'F',name:'Activity F',pred:['D','E'],a:3,m:5,b:7},
+  {id:'G',name:'Activity G',pred:['E'],a:4,m:6,b:14}],
+ boone:[
+  {id:'A',name:'Mobilize, excavate',pred:[],a:3,m:4,b:11},
+  {id:'B',name:'Underground utilities',pred:['A'],a:4,m:6,b:14},
+  {id:'C',name:'Footings and slab',pred:['A'],a:5,m:10,b:15},
+  {id:'D',name:'Drainage, backfill',pred:['B'],a:2,m:5,b:14},
+  {id:'E',name:'Timber frame, roof',pred:['B','C'],a:4,m:11,b:12},
+  {id:'F',name:'Paving, site work',pred:['D','E'],a:3,m:5,b:7},
+  {id:'G',name:'Finishes, inspection',pred:['E'],a:4,m:6,b:14}]
+};
+var KEY='pert-explorer-v2',TOL=1e-6;
+var ACTS,sel=null,axis=null,ymax=0,promReset=true,predErr={},focusNode=null;
+function clone(x){return JSON.parse(JSON.stringify(x));}
+
+/*CORE-START*/
+function mean(t){return (t.a+4*t.m+t.b)/6;}
+function variance(t){var s=(t.b-t.a)/6;return s*s;}
+function normCdf(z){var t=1/(1+0.2316419*Math.abs(z)),d=0.3989423*Math.exp(-z*z/2);
+  var p=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-p:p;}
+// Kahn's algorithm; null when the links contain a loop
+function topo(acts){
+  var deg={},succ={},q=[],out=[];
+  acts.forEach(function(t){deg[t.id]=t.pred.length;succ[t.id]=[];});
+  acts.forEach(function(t){t.pred.forEach(function(p){succ[p].push(t.id);});});
+  acts.forEach(function(t){if(!deg[t.id])q.push(t.id);});
+  while(q.length){var id=q.shift();out.push(id);succ[id].forEach(function(s){if(--deg[s]===0)q.push(s);});}
+  return out.length===acts.length?{order:out,succ:succ}:null;
+}
+// forward and backward pass on expected times; critical path; the longest paths with length and variance
+function analyze(acts){
+  var tp=topo(acts),order=tp.order,succ=tp.succ,by={},te={},vr={},es={},ef={},lf={},slack={},T=0;
+  acts.forEach(function(t){by[t.id]=t;te[t.id]=mean(t);vr[t.id]=variance(t);});
+  order.forEach(function(id){var s=0;by[id].pred.forEach(function(p){s=Math.max(s,ef[p]);});es[id]=s;ef[id]=s+te[id];T=Math.max(T,ef[id]);});
+  order.slice().reverse().forEach(function(id){var l=T;succ[id].forEach(function(q){l=Math.min(l,lf[q]-te[q]);});lf[id]=l;slack[id]=Math.max(0,l-ef[id]);});
+  var crit=function(id){return slack[id]<TOL;};
+  // ties: among the critical paths, the one with the largest variance governs
+  var bv={},bp={},end=null;
+  order.forEach(function(id){bv[id]=vr[id];bp[id]=null;if(!crit(id))return;var best=-1;
+    by[id].pred.forEach(function(p){if(crit(p)&&Math.abs(ef[p]-es[id])<TOL&&bv[p]>best){best=bv[p];bp[id]=p;}});
+    if(best>=0)bv[id]+=best;});
+  order.forEach(function(id){if(crit(id)&&!succ[id].length&&Math.abs(ef[id]-T)<TOL&&(end===null||bv[id]>bv[end]))end=id;});
+  var cp=[];for(var c=end;c;c=bp[c])cp.unshift(c);
+  var paths=[],many=false;
+  function walk(id,chain,len,v){if(many)return;chain=chain.concat(id);len+=te[id];v+=vr[id];
+    if(!succ[id].length){paths.push({ids:chain,len:len,v:v});if(paths.length>3000)many=true;}else succ[id].forEach(function(q){walk(q,chain,len,v);});}
+  acts.forEach(function(t){if(!t.pred.length)walk(t.id,[],0,0);});
+  paths.sort(function(p,q){return q.len-p.len||q.v-p.v;});
+  return {order:order,succ:succ,te:te,vr:vr,es:es,ef:ef,slack:slack,T:T,cp:cp,v:end?bv[end]:0,paths:paths,many:many,crit:crit};
+}
+/*CORE-END*/
+
+var $=function(id){return document.getElementById(id);};
+var NS='http://www.w3.org/2000/svg';
+function el(tag,attrs,text){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e;}
+function h(tag,props,kids){var e=document.createElement(tag);for(var k in props||{}){if(k==='text')e.textContent=props[k];else if(k in e)e[k]=props[k];else e.setAttribute(k,props[k]);}(kids||[]).forEach(function(c){e.appendChild(c);});return e;}
+function f1(x){return x.toFixed(1);}
+function fday(x){return x%1?x.toFixed(1):String(x);}
+function fmtPct(x){return (100*x).toFixed(x>0.995||x<0.005?1:0)+'%';}
+function byId(id){for(var i=0;i<ACTS.length;i++)if(ACTS[i].id===id)return ACTS[i];return null;}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({acts:ACTS,prom:+$('prom').value}));}catch(e){}}
+function load(){try{var s=JSON.parse(localStorage.getItem(KEY));if(!s||!Array.isArray(s.acts)||!s.acts.length)return null;
+  var ids={};s.acts.forEach(function(t){ids[t.id]=1;});
+  var ok=s.acts.every(function(t){return typeof t.id==='string'&&Array.isArray(t.pred)&&t.pred.every(function(p){return ids[p]&&p!==t.id;})&&isFinite(t.a)&&isFinite(t.m)&&isFinite(t.b);});
+  return ok&&topo(s.acts)?s:null;}catch(e){return null;}}
+
+function durOk(t){return isFinite(t.a)&&isFinite(t.m)&&isFinite(t.b)&&t.a>0&&t.a<=t.m&&t.m<=t.b;}
+function nextId(){for(var i=0;;i++){var id=String.fromCharCode(65+i%26)+(i<26?'':Math.floor(i/26));if(!byId(id))return id;}}
+
+/* ---------- network drawing: layered left to right, long links routed through spacer slots ---------- */
+var NW=144,NH=72,GX=46,GY=22,PAD=16;
+function layout(A){
+  var rank={},items={},cols=[],edges=[],maxR=-1;
+  A.order.forEach(function(id){var r=0;byId(id).pred.forEach(function(p){r=Math.max(r,rank[p]+1);});rank[id]=r;maxR=Math.max(maxR,r);});
+  rank.END=maxR+1;
+  function item(key,r,dummy){var it={key:key,r:r,dummy:dummy,up:[],down:[],h:dummy?8:(key==='END'?32:NH)};(cols[r]=cols[r]||[]).push(it);return it;}
+  ACTS.forEach(function(t){items[t.id]=item(t.id,rank[t.id],false);});
+  items.END=item('END',rank.END,false);
+  function link(p,t){var chain=[items[p]];for(var r=rank[p]+1;r<rank[t];r++)chain.push(item(p+'>'+t+'@'+r,r,true));chain.push(items[t]);
+    for(var k=0;k<chain.length-1;k++){chain[k].down.push(chain[k+1]);chain[k+1].up.push(chain[k]);}edges.push({p:p,t:t,chain:chain});}
+  ACTS.forEach(function(t){t.pred.forEach(function(p){link(p,t.id);});});
+  ACTS.forEach(function(t){if(!A.succ[t.id].length)link(t.id,'END');});
+  for(var r=0;r<cols.length;r++)cols[r]=cols[r]||[];
+  var reindex=function(){cols.forEach(function(c){c.forEach(function(it,i){it.pos=(i+0.5)/c.length;});});};
+  var sortBy=function(col,dir){col.forEach(function(it){var n=it[dir];it.b=n.length?n.reduce(function(s,x){return s+x.pos;},0)/n.length:it.pos;});
+    col.map(function(it,i){return [it,i];}).sort(function(x,y){return x[0].b-y[0].b||x[1]-y[1];}).forEach(function(x,i){col[i]=x[0];});reindex();};
+  reindex();
+  for(var s=0;s<4;s++){for(r=1;r<cols.length;r++)sortBy(cols[r],'up');for(r=cols.length-2;r>=0;r--)sortBy(cols[r],'down');}
+  var tall=cols.map(function(c){return c.reduce(function(s,it){return s+it.h;},0)+GY*Math.max(0,c.length-1);});
+  var H=Math.max(260,Math.max.apply(null,tall)+2*PAD),inner=(cols.length-1)*(NW+GX)+32,W=Math.max(760,inner+2*PAD),x0=(W-inner)/2;
+  cols.forEach(function(c,r){var y=(H-tall[r])/2;c.forEach(function(it){it.x=x0+r*(NW+GX);it.cy=y+it.h/2;y+=it.h+GY;});});
+  return {items:items,edges:edges,W:W,H:H};
+}
+function edgePath(e){
+  var a=e.chain[0],x=a.x+NW,y=a.cy,d='M'+x+','+y.toFixed(1);
+  for(var k=1;k<e.chain.length;k++){var n=e.chain[k],dx=(n.x-x)/2;
+    d+=' C'+(x+dx)+','+y.toFixed(1)+' '+(n.x-dx)+','+n.cy.toFixed(1)+' '+n.x+','+n.cy.toFixed(1);x=n.x;y=n.cy;
+    if(n.dummy){x=n.x+NW;d+=' L'+x+','+y.toFixed(1);}}
+  return d;
+}
+function renderNet(A){
+  var svg=$('net'),Lo=layout(A);svg.textContent='';
+  svg.setAttribute('viewBox','0 0 '+Lo.W+' '+Lo.H);
+  svg.style.minWidth=Math.round(Lo.W*(Lo.W>900?0.55:0.7))+'px';
+  var isOn=function(e){return e.t==='END'?A.crit(e.p)&&Math.abs(A.ef[e.p]-A.T)<TOL:A.crit(e.p)&&A.crit(e.t)&&Math.abs(A.ef[e.p]-A.es[e.t])<TOL;};
+  Lo.edges.filter(function(e){return !isOn(e);}).concat(Lo.edges.filter(isOn)).forEach(function(e){
+    svg.appendChild(el('path',{class:'edge'+(isOn(e)?' on':''),d:edgePath(e)}));});
+  var E=Lo.items.END;
+  svg.appendChild(el('circle',{class:'endc',cx:E.x+16,cy:E.cy,r:16}));
+  svg.appendChild(el('text',{x:E.x+16,y:E.cy+4,'text-anchor':'middle','font-size':11,'font-family':'var(--body)',class:'t-ink'},'End'));
+  ACTS.forEach(function(t){
+    var it=Lo.items[t.id],x=it.x,y=it.cy-NH/2,c=A.crit(t.id),nm=t.name||'';
+    var g=el('g',{class:'node'+(c?' on':'')+(sel===t.id?' sel':''),id:'n-'+t.id,tabindex:0,role:'button','aria-label':'Activity '+t.id+', '+(c?'critical':'slack '+f1(A.slack[t.id])+' days')+'. Select to link.'});
+    g.appendChild(el('rect',{class:'box',x:x,y:y,width:NW,height:NH,rx:5}));
+    g.appendChild(el('text',{x:x+10,y:y+27,'font-size':26,'font-weight':700,'font-family':'var(--display)',class:'t-ink'},t.id));
+    g.appendChild(el('text',{x:x+NW-9,y:y+25,'text-anchor':'end','font-size':17,'font-weight':600,'font-family':'var(--mono)',class:'t-ink'},f1(A.te[t.id])+' d'));
+    g.appendChild(el('text',{x:x+10,y:y+45,'font-size':12,'font-family':'var(--body)',class:'t-muted'},nm.length>22?nm.slice(0,21)+'…':nm));
+    g.appendChild(el('text',{x:x+10,y:y+62,'font-size':12,'font-weight':600,'font-family':'var(--mono)',class:c?'t-ink':'t-muted'},c?'critical':'slack '+f1(A.slack[t.id])+' d'));
+    g.addEventListener('click',function(){pick(t.id,false);});
+    g.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(t.id,true);}});
+    svg.appendChild(g);});
+  if(focusNode&&$('n-'+focusNode))$('n-'+focusNode).focus();focusNode=null;
+}
+// first click picks the predecessor, second click picks the successor and toggles the link
+function pick(id,kbd){
+  if(kbd)focusNode=id;
+  var note='';
+  if(sel===null)sel=id;
+  else if(sel===id)sel=null;
+  else{var t=byId(id),i=t.pred.indexOf(sel);
+    if(i>=0)t.pred.splice(i,1);
+    else{t.pred.push(sel);if(!topo(ACTS)){t.pred.pop();note='Link '+sel+' → '+id+' would create a loop, so it was not added.';}}
+    delete predErr[id];$('in-'+id+'-pred').value=t.pred.join(', ');sel=null;}
+  update(note);
+}
+
+/* ---------- activity table ---------- */
+function buildRows(){
+  var tb=$('rows');tb.textContent='';
+  ACTS.forEach(function(t){
+    var name=h('input',{id:'in-'+t.id+'-name',className:'name',type:'text',value:t.name,'aria-label':'Name of activity '+t.id});
+    name.addEventListener('input',function(){t.name=name.value;update();});
+    var pred=h('input',{id:'in-'+t.id+'-pred',className:'pred',type:'text',value:t.pred.join(', '),placeholder:'none','aria-label':'Predecessors of activity '+t.id});
+    pred.addEventListener('input',function(){setPred(t,pred.value);});
+    var cells=[h('td',{},[h('strong',{text:t.id})]),h('td',{},[name]),h('td',{},[pred])];
+    ['a','m','b'].forEach(function(k){
+      var inp=h('input',{id:'in-'+t.id+'-'+k,type:'number',min:'0.5',step:'0.5',value:t[k],'aria-label':k+' for activity '+t.id});
+      inp.addEventListener('input',function(){t[k]=parseFloat(inp.value);update();});
+      cells.push(h('td',{className:'num'},[inp]));});
+    cells.push(h('td',{className:'num',id:'rm-'+t.id}),h('td',{className:'num',id:'rv-'+t.id}),h('td',{className:'flag',id:'rs-'+t.id}));
+    var del=h('button',{className:'del',type:'button',text:'✕','aria-label':'Remove activity '+t.id,title:'Remove activity '+t.id});
+    del.disabled=ACTS.length<2;
+    del.addEventListener('click',function(){removeAct(t.id);});
+    cells.push(h('td',{},[del]));
+    tb.appendChild(h('tr',{id:'row-'+t.id},cells));
+  });
+}
+function setPred(t,text){
+  var ids=[],err='';
+  text.toUpperCase().split(/[\s,;]+/).forEach(function(p){if(p&&ids.indexOf(p)<0)ids.push(p);});
+  ids.forEach(function(p){if(err)return;if(p===t.id)err=t.id+' cannot precede itself.';else if(!byId(p))err='There is no activity '+p+' (predecessors of '+t.id+').';});
+  if(!err){var old=t.pred;t.pred=ids;if(!topo(ACTS)){t.pred=old;err='Those predecessors of '+t.id+' would create a loop.';}}
+  if(err)predErr[t.id]=err;else delete predErr[t.id];
+  update();
+}
+function addAct(){
+  var id=nextId();ACTS.push({id:id,name:'Activity '+id,pred:[],a:2,m:4,b:6});
+  sel=null;buildRows();update();
+  var f=$('in-'+id+'-pred');if(f)f.focus();
+}
+function removeAct(id){
+  if(ACTS.length<2)return;
+  ACTS=ACTS.filter(function(t){return t.id!==id;});
+  ACTS.forEach(function(t){t.pred=t.pred.filter(function(p){return p!==id;});});
+  delete predErr[id];sel=null;buildRows();update();
+}
+function loadExample(k){ACTS=clone(EXAMPLES[k]);sel=null;axis=null;ymax=0;predErr={};promReset=true;buildRows();update();}
+
+/* ---------- normal curve ---------- */
+function renderCurve(mu,sd,p,prom){
+  var svg=$('curve');svg.textContent='';
+  var L=30,R=730,T=44,B=244,W=R-L,H=B-T,lo=axis.lo,hi=axis.hi;
+  var peak=1/(sd*Math.sqrt(2*Math.PI));
+  var X=function(t){return L+(t-lo)/(hi-lo)*W;};
+  var pdf=function(t){var z=(t-mu)/sd;return peak*Math.exp(-z*z/2);};
+  var Y=function(t){return B-pdf(t)/ymax*H;};
+  var trace=function(a,b){var s=[],k=Math.max(2,Math.ceil((b-a)/(hi-lo)*220));for(var i=0;i<=k;i++){var t=a+(b-a)*i/k;s.push(X(t).toFixed(1)+','+Y(t).toFixed(1));}return s;};
+  var area=function(a,b){return 'M'+X(a).toFixed(1)+','+B+' L'+trace(a,b).join(' L')+' L'+X(b).toFixed(1)+','+B+' Z';};
+  svg.appendChild(el('path',{class:'n-ok',d:area(lo,prom)}));
+  if(prom<hi)svg.appendChild(el('path',{class:'n-late',d:area(prom,hi)}));
+  for(var k=-3;k<=3;k++){var ts=mu+k*sd;if(ts<lo+0.1||ts>hi-0.1)continue;
+    svg.appendChild(el('line',{class:k===0?'l-mu':'l-sig',x1:X(ts),y1:k===0?T:Y(ts),x2:X(ts),y2:B}));
+    svg.appendChild(el('text',{x:X(ts),y:B+36,'text-anchor':'middle','font-size':12,'font-family':'var(--mono)',class:'t-muted'},k===0?'μ':(k>0?'+':'−')+Math.abs(k)+'σ'));}
+  svg.appendChild(el('polyline',{class:'ncurve',points:trace(lo,hi).join(' ')}));
+  svg.appendChild(el('line',{class:'axis',x1:L,y1:B,x2:R,y2:B}));
+  var span=hi-lo,step=span<=14?1:span<=30?2:span<=60?4:Math.ceil(span/70)*5;
+  for(var d=Math.ceil(lo/step)*step;d<=hi;d+=step){
+    svg.appendChild(el('line',{class:'axis',x1:X(d),y1:B,x2:X(d),y2:B+4}));
+    svg.appendChild(el('text',{x:X(d),y:B+17,'text-anchor':'middle','font-size':12.5,'font-family':'var(--mono)',class:'t-muted'},d));}
+  svg.appendChild(el('text',{x:(L+R)/2,y:B+58,'text-anchor':'middle','font-size':13,'font-family':'var(--body)',class:'t-muted'},'Finish day'));
+  svg.appendChild(el('text',{x:L,y:14,'font-size':13,'font-family':'var(--body)',class:'t-muted'},'Normal curve: μ = '+f1(mu)+' d, σ = '+f1(sd)+' d'));
+  svg.appendChild(el('line',{class:'l-prom',x1:X(prom),y1:26,x2:X(prom),y2:B}));
+  var anchor=X(prom)>R-130?'end':'start';
+  svg.appendChild(el('text',{x:X(prom)+(anchor==='end'?-6:6),y:38,'text-anchor':anchor,'font-size':13.5,'font-weight':600,'font-family':'var(--body)',class:'t-ink'},'Promise: day '+fday(prom)));
+  var left=X(prom)>L+150;
+  svg.appendChild(el('text',{x:X(prom)+(left?-8:8),y:B-9,'text-anchor':left?'end':'start','font-size':15,'font-weight':600,'font-family':'var(--body)',class:'t-ink'},(left?'On time ':'On time (left of line) ')+fmtPct(p)));
+  if(left&&X(prom)<R-90)svg.appendChild(el('text',{x:X(prom)+8,y:B-9,'font-size':15,'font-weight':600,'font-family':'var(--body)',class:'t-ink'},'Late '+fmtPct(1-p)));
+}
+
+/* ---------- one pass that redraws everything from the current inputs ---------- */
+function update(note){
+  var bad=null;
+  ACTS.forEach(function(t){var ok=durOk(t);$('row-'+t.id).classList.toggle('bad',!ok||!!predErr[t.id]);if(!ok&&!bad)bad=t.id;});
+  var firstPredErr=Object.keys(predErr).map(function(k){return predErr[k];})[0];
+  $('msg').textContent=bad?'Activity '+bad+' needs 0 < optimistic ≤ likely ≤ pessimistic.':(note||firstPredErr||'');
+  $('linkhint').textContent=sel?'From '+sel+': click the activity that follows it. Click '+sel+' again to cancel.':'Click one activity, then the one that follows it, to add or remove a link.';
+  if(bad)return;
+  var A=analyze(ACTS),mu=A.T,sd=Math.max(Math.sqrt(A.v),0.05),peak=1/(sd*Math.sqrt(2*Math.PI));
+  // the axis holds still while you edit, so a wider σ looks wider; it only rescales when the curve no longer fits
+  var nlo=mu-3.3*sd,nhi=mu+3.3*sd;
+  if(!axis||nlo<axis.lo||nhi>axis.hi||(nhi-nlo)<0.4*(axis.hi-axis.lo))axis={lo:Math.max(0,Math.floor(mu-4.5*sd)),hi:Math.ceil(mu+4.5*sd)};
+  if(!ymax||peak>ymax*0.95||peak<ymax*0.35)ymax=peak*1.25;
+  var pr=$('prom');pr.min=axis.lo;pr.max=axis.hi;
+  if(promReset){pr.value=Math.round(mu);promReset=false;}
+  if(+pr.value<axis.lo)pr.value=axis.lo;if(+pr.value>axis.hi)pr.value=axis.hi;
+  var prom=+pr.value,z=(prom-mu)/sd,p=normCdf(z);
+  renderNet(A);
+  ACTS.forEach(function(t){var c=A.crit(t.id);
+    $('rm-'+t.id).textContent=f1(A.te[t.id]);
+    $('rv-'+t.id).textContent=A.vr[t.id].toFixed(2);
+    $('rs-'+t.id).textContent=c?'critical':f1(A.slack[t.id])+' d';
+    $('row-'+t.id).classList.toggle('crit',c);});
+  var show=A.many?[{ids:A.cp,len:mu,v:A.v}]:A.paths.slice(0,8),rows='';
+  show.forEach(function(pt){var c=mu-pt.len<TOL;
+    rows+='<tr'+(c?' class="crit"':'')+'><td><strong>'+pt.ids.join(' → ')+'</strong></td><td class="num">'+f1(pt.len)+'</td><td class="num">'+pt.v.toFixed(2)+'</td><td class="flag">'+(c?'critical':f1(mu-pt.len)+' d shorter')+'</td></tr>';});
+  $('paths').innerHTML=rows;
+  $('paths-title').textContent=A.many?'Critical path (too many paths to list)':A.paths.length>8?'The 8 longest of '+A.paths.length+' paths':'All paths through the network';
+  $('sub-mu').textContent=f1(mu);
+  $('t-path').textContent=A.cp.join('→');
+  $('t-mu').textContent=f1(mu);
+  $('t-var').textContent=A.v.toFixed(2);
+  $('t-sd').textContent=sd.toFixed(2);
+  $('t-ontime').textContent=fmtPct(p);
+  $('t-ontime-n').textContent='P(T ≤ day '+fday(prom)+')';
+  $('t-p80').textContent=f1(mu+0.8416*sd);
+  var d=prom-mu;
+  $('prom-out').textContent='day '+fday(prom)+(Math.abs(d)<0.05?', equal to the expected finish':d>0?', '+f1(d)+' days after the expected finish':', '+f1(-d)+' days before the expected finish');
+  $('z-eq').innerHTML='z = ('+fday(prom)+' − '+f1(mu)+') / '+sd.toFixed(2)+' = <b>'+z.toFixed(2).replace('-','−')+'</b>';
+  $('z-p').innerHTML='P(T ≤ '+fday(prom)+') = <b>'+fmtPct(p)+'</b>';
+  renderCurve(mu,sd,p,prom);
+  save();
+}
+
+if(typeof document!=='undefined'){
+  var saved=load();
+  ACTS=saved?saved.acts:clone(EXAMPLES.boone);
+  ACTS.forEach(function(t){if(typeof t.name!=='string')t.name='Activity '+t.id;});
+  buildRows();update();
+  if(saved&&isFinite(saved.prom)){$('prom').value=saved.prom;update();}
+  $('prom').addEventListener('input',function(){update();});
+  $('add').addEventListener('click',addAct);
+  $('case-classic').addEventListener('click',function(){loadExample('classic');});
+  $('case-boone').addEventListener('click',function(){loadExample('boone');});
+}
+</script>
+</html>
