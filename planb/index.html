@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maya's Plan B</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* layout: one screen, no scrolling. A black site-sign bar, then two zones: the live CPM network and the card with its dice. Side by side on a wide screen, stacked on a phone. */
+  --ink: #222222;
+  --paper: #ffffff;
+  --gold: #ffcc00;
+  --green: #2f7d6b;
+  --brick: #b8452f;
+  --steel: #5f5f5f;
+  --mist: #f2f2f2;
+  --line: #d9d9d9;
+  --font-display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; overflow: hidden; background: var(--paper); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.3; -webkit-text-size-adjust: 100%; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+svg { display: block; }
+p { margin: 0; }
+
+.bar { flex: none; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 10px; background: var(--ink); color: var(--paper); border-bottom: 6px solid transparent; border-image: repeating-linear-gradient(135deg, var(--gold) 0 12px, var(--ink) 12px 24px) 6; }
+.bar .home { flex: none; background: var(--gold); color: var(--ink); border: 0; border-radius: 8px; padding: 3px 12px; font-family: var(--font-display); font-weight: 800; font-size: 18px; letter-spacing: .04em; text-transform: uppercase; }
+.bar h1 { flex: 1; margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 24px; line-height: 1; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar .step { flex: none; font-family: var(--font-display); font-weight: 700; font-size: 17px; letter-spacing: .05em; text-transform: uppercase; color: var(--gold); }
+
+main { flex: 1; min-height: 0; position: relative; }
+.view { position: absolute; inset: 0; margin: 0 auto; max-width: 1200px; padding: 8px 12px 10px; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.view[hidden] { display: none; }
+.left, .right { min-height: 0; min-width: 0; }
+#v-home { grid-template-rows: minmax(0, 1fr) auto; }
+#v-play { grid-template-rows: minmax(0, .82fr) minmax(0, 1.3fr); }
+#v-result { grid-template-rows: auto minmax(0, 1fr); }
+#v-play .left, #v-play .right, #v-result .right { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 8px; }
+.col { display: grid; gap: 8px; align-content: start; }
+.fit { min-height: 0; display: flex; }
+.fit > svg { width: 100%; height: 100%; }
+.panel { border: 2px solid var(--line); border-radius: 12px; padding: 4px; min-height: 0; overflow: hidden; }
+.net text { font-family: var(--font-body); }
+.net .pulse { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { stroke-opacity: .2; } }
+
+h2 { font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 1.1; margin: 0; text-wrap: balance; }
+.hint { color: var(--steel); font-size: 15px; }
+.promise { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.promise button { background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; padding: 5px 4px; text-align: center; }
+.promise button i { display: block; font-style: normal; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.promise button b { display: block; font-family: var(--font-display); font-weight: 800; font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
+.promise button small { display: block; font-size: 12px; color: var(--steel); }
+.promise button[aria-pressed="true"] { background: var(--gold); }
+.promise button[aria-pressed="true"] small { color: var(--ink); }
+.name { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; font-size: 15px; }
+.name input { border: 2px solid var(--ink); border-radius: 8px; padding: 6px 10px; min-width: 0; background: var(--paper); }
+.go { display: block; width: 100%; padding: 11px 12px; border: 0; border-radius: 10px; background: var(--ink); color: var(--paper); font-family: var(--font-display); font-weight: 700; font-size: 22px; letter-spacing: .04em; text-transform: uppercase; }
+.go.gold { background: var(--gold); color: var(--ink); }
+.go.ghost { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); }
+.go:disabled { opacity: .5; cursor: default; }
+.link { background: none; border: 0; padding: 0; color: var(--steel); text-decoration: underline; font-size: 14px; justify-self: center; }
+
+.tiles { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.tile { border: 2px solid var(--ink); border-radius: 10px; padding: 1px 10px; display: flex; align-items: baseline; gap: 8px; }
+.tile.gold { background: var(--gold); }
+.tile span { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.tile b { font-family: var(--font-display); font-weight: 800; font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tile b.late { color: var(--brick); }
+.tile b.bump { animation: bump .45s ease-out; }
+@keyframes bump { 30% { transform: scale(1.25); } }
+
+/* the card */
+.card { border: 3px solid var(--ink); border-radius: 14px; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; background: var(--paper); box-shadow: 0 4px 0 var(--ink); }
+.card.deal { animation: deal .35s ease-out; }
+@keyframes deal { from { transform: translateY(18px) rotate(-2deg); opacity: 0; } }
+.card.shake { animation: shake .45s .5s; }
+@keyframes shake { 20% { transform: translateX(-7px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(4px); } }
+.chead { display: grid; grid-template-columns: 42% minmax(0, 1fr); border-bottom: 3px solid var(--ink); }
+.cart { position: relative; aspect-ratio: 16 / 9; perspective: 800px; background: var(--mist); border-right: 3px solid var(--ink); overflow: hidden; }
+.flip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .55s cubic-bezier(.3, 1.3, .5, 1); }
+.flip.on { transform: rotateY(180deg); }
+.flip > div { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip > .b { transform: rotateY(180deg); }
+.flip svg { width: 100%; height: 100%; }
+.stamp { position: absolute; right: 5px; bottom: 5px; font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: .06em; text-transform: uppercase; padding: 0 9px; border-radius: 6px; border: 3px solid var(--paper); transform: rotate(-8deg); }
+.stamp.clear { background: var(--green); color: var(--paper); } .stamp.hit { background: var(--brick); color: var(--paper); }
+.flip.on .stamp { animation: slam .35s .4s both cubic-bezier(.3, 1.6, .6, 1); }
+@keyframes slam { from { transform: rotate(-8deg) scale(2.4); opacity: 0; } }
+.ctitle { padding: 4px 10px; display: grid; align-content: center; gap: 1px; min-width: 0; }
+.ctitle .chip { font-family: var(--font-display); font-weight: 700; font-size: 14px; letter-spacing: .05em; text-transform: uppercase; color: var(--steel); }
+.ctitle .nm { font-family: var(--font-display); font-weight: 800; font-size: 23px; line-height: 1.02; text-transform: uppercase; }
+.ctitle .fl { font-size: 14px; }
+.cbody { padding: 8px 10px; min-height: 0; display: grid; align-content: center; gap: 6px; }
+.ask { font-weight: 600; font-size: 15px; }
+.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.opt { border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); padding: 5px 8px 6px; text-align: left; display: grid; gap: 1px; align-content: start; }
+.opt .tag { font-family: var(--font-display); font-weight: 700; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--steel); }
+.opt .lab { font-weight: 700; line-height: 1.12; }
+.opt .sure, .opt .rk { font-size: 14px; font-variant-numeric: tabular-nums; }
+.opt .rk b { color: var(--brick); }
+.opt[aria-pressed="true"] { background: var(--gold); box-shadow: 0 3px 0 var(--ink); }
+.opt[aria-pressed="true"] .tag { color: var(--ink); }
+.out { display: grid; gap: 5px; }
+.out .big { font-weight: 600; }
+.out .imp { font-weight: 700; }
+.out .imp.bad { color: var(--brick); } .out .imp.good { color: var(--green); }
+
+/* dice row */
+.dice { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr); gap: 8px; align-items: center; }
+.d10 { width: 54px; height: 54px; }
+.d10 svg { width: 100%; height: 100%; overflow: visible; }
+.d10.rolling.a { animation: roll-a .42s linear infinite; }
+.d10.rolling.b { animation: roll-b .36s linear infinite; }
+@keyframes roll-a { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(6px, -20px) rotate(120deg); } 50% { transform: translate(-4px, 0) rotate(210deg); } 75% { transform: translate(4px, -11px) rotate(300deg); } 100% { transform: translate(0, 0) rotate(360deg); } }
+@keyframes roll-b { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-6px, -13px) rotate(-100deg); } 50% { transform: translate(5px, 0) rotate(-190deg); } 75% { transform: translate(-3px, -19px) rotate(-280deg); } 100% { transform: translate(0, 0) rotate(-360deg); } }
+.d10.land { animation: land .45s cubic-bezier(.3, 1.7, .5, 1); }
+@keyframes land { 0% { transform: translateY(-20px) rotate(-30deg) scale(1.2); } 60% { transform: translateY(3px) rotate(4deg); } 100% { transform: none; } }
+.total { min-width: 58px; text-align: center; font-family: var(--font-display); font-weight: 800; font-size: 34px; line-height: 1; padding: 6px 6px; border-radius: 10px; border: 3px solid var(--ink); font-variant-numeric: tabular-nums; }
+.total.bad { background: var(--brick); color: var(--paper); } .total.ok { background: var(--green); color: var(--paper); }
+
+/* result */
+.finale { display: grid; grid-template-columns: 36% minmax(0, 1fr); border: 3px solid var(--ink); border-radius: 14px; overflow: hidden; }
+.fart { aspect-ratio: 16 / 9; align-self: center; } .fart svg { width: 100%; height: 100%; }
+.verdict { padding: 6px 12px; color: var(--paper); display: grid; align-content: center; gap: 2px; }
+.verdict.kept { background: var(--green); } .verdict.late { background: var(--brick); }
+.verdict h3 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 28px; line-height: 1; text-transform: uppercase; }
+.verdict p { font-size: 14px; }
+.hand { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+.mini { border: 2px solid var(--ink); border-radius: 7px; overflow: hidden; }
+.mini svg { width: 100%; height: auto; }
+.mini span { display: block; text-align: center; font-family: var(--font-display); font-weight: 800; font-size: 14px; letter-spacing: .03em; }
+.mini.clear span { background: var(--green); color: var(--paper); } .mini.planb span { background: var(--gold); } .mini.hit span { background: var(--brick); color: var(--paper); }
+.lesson { padding-left: 10px; border-left: 4px solid var(--gold); font-size: 15px; }
+.sent { font-size: 13px; color: var(--steel); }
+.btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#panel.sim { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 4px; padding: 8px 10px; }
+.simhead { display: flex; align-items: baseline; gap: 10px; }
+.pct { font-family: var(--font-display); font-weight: 800; font-size: 46px; line-height: 1; color: var(--green); font-variant-numeric: tabular-nums; }
+.pct.low { color: var(--brick); }
+.bars { display: flex; align-items: flex-end; gap: 3px; min-height: 0; border-bottom: 2px solid var(--ink); }
+.bars div { flex: 1; min-width: 4px; background: var(--green); border-radius: 3px 3px 0 0; }
+.bars div.over { background: var(--brick); }
+.axis { display: flex; gap: 3px; font-size: 11px; color: var(--steel); font-variant-numeric: tabular-nums; }
+.axis span { flex: 1; min-width: 4px; text-align: center; }
+.axis span.p { color: var(--ink); font-weight: 700; }
+.compare { font-size: 14px; }
+
+/* class board */
+#v-board { grid-template-rows: auto auto minmax(0, 1fr); }
+.bhead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bhead .hint { flex: 1; }
+.bhead button { border: 2px solid var(--ink); background: var(--paper); border-radius: 8px; padding: 3px 12px; font-weight: 600; }
+.btiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.btile { border: 2px solid var(--ink); border-radius: 10px; padding: 4px 10px; }
+.btile span { display: block; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--steel); }
+.btile b { font-family: var(--font-display); font-weight: 800; font-size: 34px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.bmain { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; min-height: 0; }
+.bbox { border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 4px; overflow: hidden; }
+.bbox h3 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 19px; }
+.choice { display: grid; grid-template-columns: 26px minmax(0, 1fr) 44px; gap: 8px; align-items: center; font-size: 14px; font-variant-numeric: tabular-nums; }
+.choice i { display: block; height: 14px; background: var(--mist); border-radius: 7px; overflow: hidden; }
+.choice i u { display: block; height: 100%; background: var(--gold); }
+.rows { display: grid; gap: 3px; align-content: start; overflow: hidden; }
+.latest { font-size: 13px; color: var(--steel); display: grid; gap: 2px; overflow: hidden; }
+
+@media (max-height: 640px) {
+  body { font-size: 14px; }
+  .ctitle .nm { font-size: 19px; } .go { font-size: 19px; padding: 8px 10px; } h2 { font-size: 21px; }
+  .opt .sure, .opt .rk, .hint, .lesson { font-size: 13px; } .d10 { width: 46px; height: 46px; } .total { font-size: 28px; min-width: 50px; }
+}
+@media (min-width: 860px) and (min-aspect-ratio: 5/4) {
+  body { font-size: 18px; }
+  .view { padding: 14px 20px 16px; gap: 20px; }
+  #v-home, #v-play { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  #v-result { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: minmax(0, 1fr); }
+  #v-home .right { align-self: center; gap: 14px; }
+  #v-result .left { align-content: center; gap: 14px; }
+  h2 { font-size: 32px; } .hint { font-size: 17px; }
+  .promise button b { font-size: 46px; }
+  .tile b { font-size: 36px; } .tile { padding: 4px 14px; }
+  .chead { grid-template-columns: 46% minmax(0, 1fr); }
+  .ctitle .nm { font-size: 34px; } .ctitle .chip, .ctitle .fl { font-size: 17px; }
+  .cbody { padding: 14px 16px; gap: 10px; } .ask { font-size: 18px; }
+  .opt { padding: 10px 14px 12px; gap: 3px; } .opt .sure, .opt .rk { font-size: 17px; } .opt .tag { font-size: 15px; }
+  .stamp { font-size: 30px; }
+  .d10 { width: 76px; height: 76px; } .total { font-size: 46px; min-width: 80px; } .go { font-size: 26px; padding: 14px; }
+  .verdict h3 { font-size: 40px; } .verdict p { font-size: 17px; } .lesson { font-size: 17px; } .mini span { font-size: 16px; }
+  .pct { font-size: 64px; }
+  .opt .lab { font-size: 20px; }
+}
+@media (min-width: 860px) and (max-width: 1699px) and (min-aspect-ratio: 5/4) and (min-height: 800px) {
+  #v-play .chead { grid-template-columns: minmax(0, 1fr); }
+  #v-play .cart { border-right: 0; border-bottom: 3px solid var(--ink); }
+  #v-play .ctitle { padding: 8px 16px; }
+}
+@media (min-width: 1700px) and (min-height: 900px) {
+  body { zoom: 1.4; }                               /* a full-HD projector: same layout, everything 40% larger */
+}
+@media (max-width: 480px) {
+  .bar h1 { font-size: 20px; } .bar .step { font-size: 15px; }
+  .tile { padding: 1px 8px; gap: 6px; } .tile b { font-size: 25px; }
+}
+@media (max-width: 400px) {
+  .bar { gap: 8px; } .bar h1 { font-size: 18px; } .bar .home { padding: 3px 9px; font-size: 16px; }
+}
+.go[hidden] { display: none; }
+#btn-continue[hidden] + #btn-start { grid-column: 1 / -1; }
+@media (prefers-reduced-motion: reduce) {
+  .flip { transition: none; }
+  .card.deal, .card.shake, .flip.on .stamp, .d10.rolling, .d10.land, .tile b.bump, .net .pulse { animation: none; }
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <button class="home" id="btn-home" type="button">Home</button>
+  <h1>Maya's Plan B</h1>
+  <span class="step" id="step">Plan</span>
+</header>
+<main>
+  <section class="view" id="v-home">
+    <div class="left panel fit" id="net-home"></div>
+    <div class="right col">
+      <h2>Which day do you promise the owner?</h2>
+      <p class="hint">CPM says day 32. Six risk cards are waiting. A later promise is safer, but the owner wants the earliest day you can keep. Each day late costs $1,500.</p>
+      <div class="promise" id="promise" role="group" aria-label="Promise day"></div>
+      <p class="hint" id="cont-note"></p>
+      <label class="name" for="name"><span>Name for the class board</span><input id="name" type="text" maxlength="16" autocomplete="off" placeholder="Optional"></label>
+      <div class="btns">
+        <button class="go ghost" id="btn-continue" type="button" hidden>Continue</button>
+        <button class="go gold" id="btn-start" type="button">Start building</button>
+      </div>
+      <button class="link" id="btn-board" type="button">Open the class board</button>
+    </div>
+  </section>
+
+  <section class="view" id="v-play" hidden>
+    <div class="left">
+      <div class="panel fit" id="net"></div>
+      <div class="tiles">
+        <div class="tile"><span>Finish</span><b id="fin">Day 32</b></div>
+        <div class="tile gold"><span>Promise</span><b id="pro">Day 35</b></div>
+      </div>
+    </div>
+    <div class="right">
+      <div class="card" id="card"></div>
+      <div class="dice">
+        <div class="d10 a" id="d-tens"></div><div class="d10 b" id="d-ones"></div>
+        <div class="total" id="total" aria-live="polite">?</div>
+        <button class="go" id="btn-roll" type="button">Roll</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-result" hidden>
+    <div class="left col">
+      <div class="finale"><div class="fart" id="finale-art"></div><div class="verdict" id="verdict"></div></div>
+      <div class="hand" id="hand"></div>
+      <p class="lesson" id="lesson"></p>
+      <p class="sent" id="sent"></p>
+    </div>
+    <div class="right">
+      <div class="panel fit" id="panel"></div>
+      <div class="btns">
+        <button class="go gold" id="btn-sim" type="button">Run it 1,000 times</button>
+        <button class="go ghost" id="btn-again" type="button">Play again</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-board" hidden>
+    <div class="bhead"><h2>Class board</h2><p class="hint" id="b-status">Waiting for results.</p><button id="b-csv" type="button">Download CSV</button><button id="b-clear" type="button">Clear the board</button></div>
+    <div class="btiles">
+      <div class="btile"><span>Games played</span><b id="b-n">0</b></div>
+      <div class="btile"><span>Promise kept</span><b id="b-kept">0%</b></div>
+      <div class="btile"><span>Average finish</span><b id="b-avg">Day 32</b></div>
+      <div class="btile"><span>Most promised</span><b id="b-pro">Day 35</b></div>
+    </div>
+    <div class="bmain">
+      <div class="bbox"><h3>Finish day of every game</h3><div class="bars" id="b-bars"></div><div class="axis" id="b-axis"></div></div>
+      <div class="bbox"><h3>Who played it safe?</h3><div class="rows" id="b-choices"></div><div class="latest" id="b-latest"></div></div>
+    </div>
+  </section>
+</main>
+<script>
+/* ---------- model (pure) ---------- */
+var LD = 1500, PROMISES = [32, 35, 37, 39], CPM = 32, SAFE_PCT = 5;
+var ROOM = "bsc3630-zhang";                       // class board channel; override with ?room=name
+var ORDER = ["A", "B", "C", "D", "E", "F", "G"];
+var ACT = {
+  A: { d: 5, p: [], n: "Mobilize, excavate" }, B: { d: 7, p: ["A"], n: "Underground utilities" },
+  C: { d: 10, p: ["A"], n: "Footings and slab" }, D: { d: 6, p: ["B"], n: "Drainage, backfill" },
+  E: { d: 10, p: ["B", "C"], n: "Timber frame, roof" }, F: { d: 5, p: ["D", "E"], n: "Paving, site work" },
+  G: { d: 7, p: ["E"], n: "Finishes, inspection" }
+};
+var SUCC = {};
+ORDER.forEach(function (k) { SUCC[k] = []; });
+ORDER.forEach(function (k) { ACT[k].p.forEach(function (p) { SUCC[p].push(k); }); });
+var RISKS = [
+  { id: "rock", act: "A", name: "Rock in the excavation", short: "Rock", pct: 15, full: 4, add: 2,
+    fast: "Standard excavator", safe: "Heavy excavator with hammer",
+    clear: "Clean soil all the way down.", safeClear: "The heavy machine went straight through.", hit: "Solid rock. The dig stops." },
+  { id: "util", act: "B", name: "Unmarked utility line", short: "Old line", pct: 25, full: 5, add: 2,
+    fast: "Dig from the drawings", safe: "Locate utilities first",
+    clear: "The trench is clear. The pipe goes in.", safeClear: "The locate found everything. No surprises.", hit: "An old line crosses the trench. Work stops." },
+  { id: "storm", act: "C", name: "Winter storm at the pour", short: "Storm", pct: 30, full: 5, add: 1,
+    fast: "Pour in the open", safe: "Heated enclosure",
+    clear: "Cold but dry. The slab is poured.", safeClear: "Snow fell outside. The pour stayed warm.", hit: "Snow on the forms. No concrete this week." },
+  { id: "fill", act: "D", name: "Backfill fails the test", short: "Failed test", pct: 20, full: 4, add: 2,
+    fast: "Backfill in one pass", safe: "Test every lift",
+    clear: "The compaction test passes.", safeClear: "Every lift passed as it went in.", hit: "Too soft. Dig it out and compact again." },
+  { id: "timber", act: "E", name: "Timber delivered late", short: "Late timber", pct: 20, full: 6, add: 2,
+    fast: "One supplier, just in time", safe: "Second supplier lined up",
+    clear: "The timber package is on site.", safeClear: "Two suppliers. The timber is on site.", hit: "The truck never left the yard." },
+  { id: "pave", act: "F", name: "Asphalt plant closes", short: "Plant closed", pct: 25, full: 3, add: 1,
+    fast: "Pave on the planned day", safe: "Book a second plant",
+    clear: "The plant is open. The path is paved.", safeClear: "The second plant had a load ready.", hit: "Too cold. No asphalt this week." }
+];
+function cpm(delay) {
+  delay = delay || {};
+  var es = {}, ef = {}, ls = {}, lf = {}, dur = {}, fl = {};
+  ORDER.forEach(function (k) {
+    dur[k] = ACT[k].d + (delay[k] || 0);
+    es[k] = 0;
+    ACT[k].p.forEach(function (p) { if (ef[p] > es[k]) es[k] = ef[p]; });
+    ef[k] = es[k] + dur[k];
+  });
+  var finish = Math.max(ef.F, ef.G);
+  ORDER.slice().reverse().forEach(function (k) {
+    lf[k] = finish;
+    SUCC[k].forEach(function (x) { if (ls[x] < lf[k]) lf[k] = ls[x]; });
+    ls[k] = lf[k] - dur[k];
+    fl[k] = ls[k] - es[k];
+  });
+  var path = ["A"], cur = "A", moved = true;
+  while (moved) {
+    moved = false;
+    for (var i = 0; i < SUCC[cur].length; i++) {
+      var x = SUCC[cur][i];
+      if (fl[x] === 0 && es[x] === ef[cur]) { path.push(x); cur = x; moved = true; break; }
+    }
+  }
+  return { es: es, ef: ef, ls: ls, lf: lf, dur: dur, float: fl, finish: finish, path: path.join(" → ") };
+}
+function delaysOf(log) { var d = {}; log.forEach(function (e) { if (e.delay) d[e.act] = (d[e.act] || 0) + e.delay; }); return d; }
+function rollOne(r, opt, rnd) {                    // opt: "fast" or "safe"
+  var tens = Math.floor(rnd() * 10), ones = Math.floor(rnd() * 10);
+  var roll = tens * 10 + ones; if (roll === 0) roll = 100;      // percentile dice: 1..100
+  var pct = opt === "safe" ? SAFE_PCT : r.pct, add = opt === "safe" ? r.add : 0, hit = roll <= pct;
+  return { id: r.id, act: r.act, opt: opt, pct: pct, tens: tens, ones: ones, roll: roll, hit: hit, add: add, delay: add + (hit ? r.full : 0) };
+}
+function simulate(n, choices, rnd) {
+  var out = [];
+  for (var i = 0; i < n; i++) {
+    var log = [];
+    for (var j = 0; j < RISKS.length; j++) log.push(rollOne(RISKS[j], choices[RISKS[j].id] || "fast", rnd));
+    out.push(cpm(delaysOf(log)).finish);
+  }
+  return out;
+}
+function onTime(runs, promise) { var k = 0; runs.forEach(function (f) { if (f <= promise) k++; }); return k / runs.length; }
+if (typeof module !== "undefined") module.exports = { RISKS: RISKS, ACT: ACT, cpm: cpm, delaysOf: delaysOf, rollOne: rollOne, simulate: simulate, onTime: onTime };
+
+/* ---------- illustrations (inline SVG, drawn in code) ---------- */
+var ART = (function () {
+  var SKY = "#e6f4fb", SOIL = "#c9a27a", PIT = "#b08a62", GRASS = "#2f7d6b", INK = "#222", GOLD = "#ffcc00", BRICK = "#b8452f",
+      STEEL = "#5f5f5f", WOOD = "#c98a4b", CONC = "#cfcfcf", STORM = "#6b7785";
+  function svg(inner) { return '<svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + inner + "</svg>"; }
+  function land(sky, snowy) { return '<rect width="320" height="180" fill="' + sky + '"/><rect y="132" width="320" height="48" fill="' + SOIL + '"/><rect y="127" width="320" height="6" fill="' + (snowy ? "#fff" : GRASS) + '"/>'; }
+  function tree(x, s) { s = s || 1; return '<rect x="' + (x - 3 * s) + '" y="' + (128 - 22 * s) + '" width="' + 6 * s + '" height="' + 22 * s + '" fill="#8a5a33"/><circle cx="' + x + '" cy="' + (128 - 32 * s) + '" r="' + 15 * s + '" fill="' + GRASS + '"/>'; }
+  function sun(x, y) { return '<circle cx="' + x + '" cy="' + y + '" r="17" fill="' + GOLD + '"/>'; }
+  function cloud(x, y, c, s) { s = s || 1; return '<g fill="' + c + '"><circle cx="' + x + '" cy="' + y + '" r="' + 14 * s + '"/><circle cx="' + (x + 18 * s) + '" cy="' + (y - 7 * s) + '" r="' + 19 * s + '"/><circle cx="' + (x + 38 * s) + '" cy="' + y + '" r="' + 14 * s + '"/><rect x="' + x + '" y="' + y + '" width="' + 38 * s + '" height="' + 14 * s + '"/></g>'; }
+  function worker(x, vest, ghost) {
+    if (ghost) return '<g fill="none" stroke="' + STEEL + '" stroke-width="2" stroke-dasharray="4 3"><rect x="' + (x - 8) + '" y="95" width="16" height="33" rx="6"/><circle cx="' + x + '" cy="85" r="8"/></g>';
+    return '<rect x="' + (x - 6) + '" y="112" width="5" height="16" fill="' + INK + '"/><rect x="' + (x + 1) + '" y="112" width="5" height="16" fill="' + INK + '"/><rect x="' + (x - 8) + '" y="94" width="16" height="22" rx="6" fill="' + vest + '"/><circle cx="' + x + '" cy="85" r="8" fill="#e8ba94"/><path d="M' + (x - 9) + ' 84a9 9 0 0 1 18 0z" fill="' + GOLD + '"/><rect x="' + (x - 11) + '" y="82.5" width="22" height="3" rx="1.5" fill="' + GOLD + '"/>';
+  }
+  function excavator(x) { return '<rect x="' + (x - 34) + '" y="115" width="62" height="13" rx="6.5" fill="' + INK + '"/><rect x="' + (x - 28) + '" y="92" width="46" height="24" rx="4" fill="' + GOLD + '"/><rect x="' + (x - 6) + '" y="76" width="24" height="22" rx="3" fill="' + GOLD + '"/><rect x="' + (x - 1) + '" y="80" width="14" height="11" fill="' + SKY + '"/>'; }
+  function arm(x, tx, ty) { return '<polyline points="' + (x + 12) + ',96 ' + (x + 52) + ',56 ' + tx + ',' + ty + '" fill="none" stroke="' + GOLD + '" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>'; }
+  function bucket(tx, ty) { return '<polygon points="' + (tx - 11) + ',' + (ty - 2) + ' ' + (tx + 11) + ',' + (ty - 2) + ' ' + (tx + 7) + ',' + (ty + 13) + ' ' + (tx - 9) + ',' + (ty + 11) + '" fill="' + INK + '"/>'; }
+  function truck(x, cab, load, tag) {
+    var s = '<rect x="' + (x - 46) + '" y="104" width="66" height="8" fill="' + INK + '"/><rect x="' + (x + 18) + '" y="86" width="28" height="30" rx="4" fill="' + cab + '"/><rect x="' + (x + 29) + '" y="91" width="13" height="11" fill="' + SKY + '"/><circle cx="' + (x - 30) + '" cy="120" r="8" fill="' + INK + '"/><circle cx="' + (x + 2) + '" cy="120" r="8" fill="' + INK + '"/><circle cx="' + (x + 33) + '" cy="120" r="8" fill="' + INK + '"/>';
+    if (load) s += '<g fill="' + WOOD + '" stroke="#8a5a33" stroke-width="1"><rect x="' + (x - 44) + '" y="96" width="58" height="8"/><rect x="' + (x - 44) + '" y="88" width="58" height="8"/><rect x="' + (x - 38) + '" y="80" width="46" height="8"/></g>';
+    if (tag) s += '<text x="' + (x + 24) + '" y="112" font-family="Arial, sans-serif" font-weight="800" font-size="11" fill="#fff">' + tag + "</text>";
+    return s;
+  }
+  function slab(x, w) { return '<rect x="' + x + '" y="121" width="' + w + '" height="11" fill="' + CONC + '"/>'; }
+  function posts(x, w, roof) {
+    var s = '<rect x="' + (x + 8) + '" y="78" width="7" height="44" fill="' + WOOD + '"/><rect x="' + (x + w - 15) + '" y="78" width="7" height="44" fill="' + WOOD + '"/><rect x="' + (x + 2) + '" y="74" width="' + (w - 4) + '" height="6" fill="' + WOOD + '"/>';
+    if (roof) s += '<polygon points="' + (x - 12) + ',76 ' + (x + w / 2) + ',46 ' + (x + w + 12) + ',76" fill="' + INK + '"/>';
+    return s;
+  }
+  function snow(seed) { var s = '<g fill="#fff">'; for (var i = 0; i < 38; i++) s += '<circle cx="' + ((i * 47 + seed * 13) % 320) + '" cy="' + ((i * 29 + seed * 7) % 118 + 4) + '" r="' + (1.6 + (i % 3) * 0.7) + '"/>'; return s + "</g>"; }
+  function wind(y) { return '<path d="M16 ' + y + 'h56M96 ' + (y + 11) + 'h84M40 ' + (y + 23) + 'h48" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".8"/>'; }
+  function q(x, y, size) { return '<text x="' + x + '" y="' + y + '" font-family="Arial Narrow, Arial, sans-serif" font-weight="800" font-size="' + (size || 34) + '" fill="' + BRICK + '" text-anchor="middle">?</text>'; }
+  function tick(x, y, r) { return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + GRASS + '"/><path d="M' + (x - r * 0.45) + ' ' + y + 'l' + r * 0.3 + ' ' + r * 0.32 + ' ' + r * 0.6 + '-' + r * 0.62 + '" fill="none" stroke="#fff" stroke-width="' + r * 0.22 + '" stroke-linecap="round" stroke-linejoin="round"/>'; }
+  function cross(x, y, r) { return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + BRICK + '"/><path d="M' + (x - r * 0.4) + ' ' + (y - r * 0.4) + 'l' + r * 0.8 + ' ' + r * 0.8 + 'M' + (x + r * 0.4) + ' ' + (y - r * 0.4) + 'l-' + r * 0.8 + ' ' + r * 0.8 + '" stroke="#fff" stroke-width="' + r * 0.22 + '" stroke-linecap="round"/>'; }
+  function calendar(x, y) {
+    var s = '<rect x="' + x + '" y="' + y + '" width="66" height="58" rx="6" fill="#fff" stroke="' + INK + '" stroke-width="3"/><path d="M' + x + ' ' + (y + 16) + 'h66" stroke="' + INK + '" stroke-width="3"/><rect x="' + (x + 2) + '" y="' + (y + 2) + '" width="62" height="13" rx="4" fill="' + BRICK + '"/>';
+    for (var i = 0; i < 6; i++) { var cx = x + 14 + (i % 3) * 19, cy = y + 28 + Math.floor(i / 3) * 17; s += '<path d="M' + (cx - 4) + ' ' + (cy - 4) + 'l8 8M' + (cx + 4) + ' ' + (cy - 4) + 'l-8 8" stroke="' + BRICK + '" stroke-width="2.5" stroke-linecap="round"/>'; }
+    return s;
+  }
+
+  var scenes = {
+    rock: function (st) {
+      var s = land(SKY) + tree(292) + '<polygon points="148,132 252,132 242,168 158,168" fill="' + PIT + '"/>' + excavator(88);
+      if (st === "risk") s += arm(88, 186, 118) + bucket(186, 118) + '<path d="M174 166l9-24 26-9 24 13 5 20z" fill="none" stroke="' + STEEL + '" stroke-width="2.5" stroke-dasharray="5 4"/>' + q(206, 164, 24);
+      if (st === "clear") s += sun(40, 34) + arm(88, 198, 146) + bucket(198, 146) + '<polygon points="256,128 276,102 300,128" fill="' + PIT + '"/>' + tick(206, 60, 18);
+      if (st === "hit") s += arm(88, 192, 124) + bucket(192, 124) + '<path d="M168 168l11-30 30-11 28 15 7 26z" fill="' + STEEL + '"/><path d="M186 146l18-7 14 6" stroke="#8a8a8a" stroke-width="3" fill="none"/><path d="M170 118l-9-8M214 116l9-9M192 104v-11" stroke="' + BRICK + '" stroke-width="4" stroke-linecap="round"/>';
+      if (st === "planb") s += arm(88, 198, 100) + '<rect x="193" y="98" width="10" height="34" rx="2" fill="' + INK + '"/><path d="M168 168l11-28 16-8 2 36z" fill="' + STEEL + '"/><path d="M205 168l-3-36 20 6 20 10 6 20z" fill="' + STEEL + '"/><path d="M176 122l-10-9M222 122l11-9M214 104l6-10" stroke="' + GOLD + '" stroke-width="4" stroke-linecap="round"/><polygon points="236,124 243,118 247,127" fill="' + STEEL + '"/>';
+      return svg(s);
+    },
+    storm: function (st) {
+      var stormy = st === "hit" || st === "planb";
+      var s = land(st === "risk" ? "#dfe8ee" : stormy ? STORM : SKY, stormy);
+      if (st === "risk") s += slab(120, 124) + '<path d="M120 121v-9M244 121v-9" stroke="' + WOOD + '" stroke-width="5"/>' + cloud(22, 56, STEEL, 1.35) + q(52, 62, 30) + worker(280, GRASS);
+      if (st === "clear") s += sun(276, 34) + slab(120, 124) + truck(60, BRICK, false) + '<ellipse cx="42" cy="94" rx="26" ry="13" fill="#d9d9d9" stroke="' + STEEL + '" stroke-width="2"/><path d="M28 94h28M34 86l16 16" stroke="' + STEEL + '" stroke-width="2"/><path d="M108 100l22 20" stroke="' + STEEL + '" stroke-width="5" stroke-linecap="round"/>' + worker(270, GRASS);
+      if (st === "hit") s += cloud(30, 34, "#3d4651", 1.3) + cloud(190, 28, "#3d4651", 1.5) + slab(120, 124) + '<path d="M112 124q22-20 44 0t44 0t52 0v8h-140z" fill="#fff"/>' + snow(3) + wind(58) + '<path d="M120 121v-9M244 121v-9" stroke="' + WOOD + '" stroke-width="5"/>';
+      if (st === "planb") s += cloud(20, 30, "#3d4651", 1.2) + cloud(210, 26, "#3d4651", 1.4) + snow(5) + slab(112, 140) + '<polygon points="106,122 106,84 182,58 258,84 258,122" fill="#f7f7f7" stroke="' + INK + '" stroke-width="3" stroke-linejoin="round"/><rect x="118" y="90" width="128" height="31" fill="' + GOLD + '" opacity=".6"/><rect x="172" y="104" width="20" height="17" rx="2" fill="' + BRICK + '"/><path d="M176 100q3-6 0-11M187 100q3-6 0-11" stroke="' + BRICK + '" stroke-width="2.5" fill="none" stroke-linecap="round"/>' + worker(214, GRASS);
+      return svg(s);
+    },
+    util: function (st) {
+      var s = land(SKY) + tree(292) + '<rect x="100" y="132" width="150" height="32" fill="' + PIT + '"/>';
+      var pipe = '<rect x="100" y="151" width="150" height="8" rx="4" fill="' + GRASS + '"/>';
+      var digger = excavator(50) + arm(50, 132, 118) + bucket(132, 118);
+      if (st === "risk") s += digger + '<rect x="178" y="128" width="11" height="38" fill="none" stroke="' + STEEL + '" stroke-width="2.5" stroke-dasharray="5 4"/>' + q(184, 116, 30);
+      if (st === "clear") s += sun(40, 32) + pipe + worker(270, GRASS) + tick(176, 86, 18);
+      if (st === "hit") s += digger + '<rect x="178" y="126" width="11" height="40" fill="' + BRICK + '"/><path d="M183 124l-15-26M184 124v-36M185 124l15-26" stroke="#7fb6d6" stroke-width="4" stroke-linecap="round"/><circle cx="160" cy="92" r="3" fill="#7fb6d6"/><circle cx="208" cy="90" r="3" fill="#7fb6d6"/><circle cx="184" cy="78" r="3" fill="#7fb6d6"/>';
+      if (st === "planb") {
+        s += pipe + '<rect x="178" y="132" width="11" height="14" fill="' + BRICK + '"/>';
+        [150, 184, 218].forEach(function (x) { s += '<path d="M' + x + ' 128v-22" stroke="' + INK + '" stroke-width="2"/><polygon points="' + x + ',106 ' + (x + 13) + ',111 ' + x + ',116" fill="' + BRICK + '"/>'; });
+        s += worker(60, GRASS) + '<path d="M68 104l24 20" stroke="' + INK + '" stroke-width="3" stroke-linecap="round"/><circle cx="96" cy="126" r="6" fill="none" stroke="' + INK + '" stroke-width="3"/>';
+      }
+      return svg(s);
+    },
+    fill: function (st) {
+      var s = land(SKY) + tree(298) + '<polygon points="18,128 46,98 76,128" fill="' + PIT + '"/>';
+      var roller = '<rect x="118" y="100" width="46" height="18" rx="3" fill="' + GOLD + '"/><circle cx="129" cy="119" r="9" fill="' + INK + '"/><circle cx="155" cy="119" r="9" fill="' + INK + '"/><path d="M160 100l15-24h11" stroke="' + INK + '" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+      function gauge(ang, col) { return '<path d="M238 104v24" stroke="' + INK + '" stroke-width="4"/><circle cx="238" cy="84" r="22" fill="#fff" stroke="' + INK + '" stroke-width="3"/><path d="M223 84a15 15 0 0 1 30 0" fill="none" stroke="#d9d9d9" stroke-width="4"/><path d="M238 84L' + (238 + 15 * Math.cos(ang)).toFixed(1) + " " + (84 + 15 * Math.sin(ang)).toFixed(1) + '" stroke="' + col + '" stroke-width="4" stroke-linecap="round"/><circle cx="238" cy="84" r="3" fill="' + INK + '"/>'; }
+      if (st === "risk") s += roller + gauge(-1.57, STEEL) + q(238, 52, 30);
+      if (st === "clear") s += sun(100, 32) + roller + gauge(-0.5, GRASS) + tick(196, 46, 16);
+      if (st === "hit") s += roller + gauge(-2.65, BRICK) + '<path d="M92 137q8-7 16 0t16 0t16 0t16 0t16 0t16 0" stroke="' + PIT + '" stroke-width="4" fill="none"/>' + cross(196, 46, 16);
+      if (st === "planb") s += roller + gauge(-0.5, GRASS) + worker(278, STEEL) + '<rect x="258" y="96" width="15" height="19" rx="2" fill="#fff" stroke="' + INK + '" stroke-width="2"/>' + tick(196, 46, 16);
+      return svg(s);
+    },
+    timber: function (st) {
+      var s = land(SKY) + tree(300) + '<rect x="196" y="122" width="96" height="6" fill="#d9d9d9"/>';
+      var ghost = '<g fill="none" stroke="' + STEEL + '" stroke-width="2" stroke-dasharray="5 4"><rect x="204" y="106" width="78" height="16"/><rect x="212" y="90" width="62" height="16"/></g>';
+      if (st === "risk") s += ghost + q(243, 84, 34) + '<path d="M20 120h120" stroke="' + STEEL + '" stroke-width="3" stroke-dasharray="10 8"/>';
+      if (st === "clear") s += sun(40, 34) + truck(110, BRICK, true) + worker(240, GRASS);
+      if (st === "hit") s += ghost + calendar(60, 50) + '<path d="M150 120h30" stroke="' + STEEL + '" stroke-width="3" stroke-dasharray="6 6"/>';
+      if (st === "planb") s += truck(110, GRASS, true, "B") + worker(240, GRASS) + '<path d="M150 70h36M176 62l12 8-12 8" stroke="' + GRASS + '" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+      return svg(s);
+    },
+    pave: function (st) {
+      var s = land(st === "hit" ? "#dfe8ee" : SKY) + slab(192, 112) + posts(204, 88, true);
+      function road(w) { return '<rect x="12" y="123" width="' + w + '" height="9" fill="#3d3d3d"/>'; }
+      function paver(x) { return '<rect x="' + (x - 20) + '" y="100" width="40" height="16" rx="3" fill="' + GOLD + '"/><rect x="' + (x - 6) + '" y="88" width="18" height="14" rx="2" fill="' + GOLD + '"/><circle cx="' + (x - 10) + '" cy="118" r="9" fill="' + INK + '"/><circle cx="' + (x + 12) + '" cy="118" r="9" fill="' + STEEL + '"/>'; }
+      if (st === "risk") s += road(62) + paver(96) + '<path d="M122 128h62" stroke="' + STEEL + '" stroke-width="3" stroke-dasharray="7 6"/>' + q(152, 96, 32);
+      if (st === "clear") s += sun(40, 32) + road(176) + paver(150);
+      if (st === "hit") s += cloud(16, 32, "#b9c2ca", 1.1) + road(38) + '<path d="M58 128h126" stroke="' + STEEL + '" stroke-width="3" stroke-dasharray="7 6"/><path d="M112 128v-40" stroke="' + INK + '" stroke-width="4"/><rect x="76" y="54" width="72" height="38" rx="4" fill="#fff" stroke="' + INK + '" stroke-width="3"/><rect x="78" y="56" width="68" height="10" rx="3" fill="' + BRICK + '"/><path d="M88 75h48M88 84h32" stroke="' + BRICK + '" stroke-width="4" stroke-linecap="round"/>';
+      if (st === "planb") s += road(176) + truck(58, GRASS, false, "2") + '<path d="M14 104q22-24 44 0z" fill="#3d3d3d"/>' + paver(152);
+      return svg(s);
+    },
+    finale: function (st) {
+      var late = st === "late";
+      var s = land(late ? "#dfe8ee" : SKY) + tree(34, 1.1) + tree(292) + slab(86, 160) + posts(100, 132, true) + '<rect x="140" y="104" width="52" height="5" fill="' + WOOD + '"/><path d="M148 109l-6 13M184 109l6 13" stroke="' + WOOD + '" stroke-width="4"/><rect x="134" y="113" width="64" height="4" fill="' + WOOD + '"/>';
+      if (late) s += calendar(8, 14) + cloud(220, 34, "#b9c2ca", 1.1);
+      else { s += sun(284, 30); for (var i = 0; i < 9; i++) s += '<polygon points="' + (64 + i * 24) + ',14 ' + (80 + i * 24) + ',14 ' + (72 + i * 24) + ',30" fill="' + (i % 2 ? GOLD : GRASS) + '"/>'; s += '<path d="M60 14h224" stroke="' + INK + '" stroke-width="2"/>'; }
+      return svg(s);
+    }
+  };
+  return function (id, st) { return scenes[id](st); };
+})();
+
+/* ---------- live network diagram ---------- */
+var NET = (function () {
+  var P = { A: [38, 98], B: [112, 48], C: [112, 148], D: [186, 30], E: [186, 112], F: [260, 48], G: [260, 148], END: [331, 98] };
+  var BW = 60, BH = 40, ER = 21;
+  var LINKS = [["A", "B"], ["A", "C"], ["B", "D"], ["B", "E"], ["C", "E"], ["D", "F"], ["E", "F"], ["E", "G"], ["F", "END"], ["G", "END"]];
+  function edge(a, b, node) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], L = Math.sqrt(dx * dx + dy * dy), ux = dx / L, uy = dy / L, dist;
+    if (node === "END") dist = ER + 3;
+    else dist = Math.min(Math.abs(ux) > 1e-6 ? (BW / 2) / Math.abs(ux) : 1e9, Math.abs(uy) > 1e-6 ? (BH / 2) / Math.abs(uy) : 1e9) + 3;
+    return [a[0] + ux * dist, a[1] + uy * dist];
+  }
+  return function (delay, opt) {
+    opt = opt || {};
+    var c = cpm(delay), marks = opt.marks || {}, s = "";
+    LINKS.forEach(function (l) {
+      var u = l[0], v = l[1], a = edge(P[u], P[v], u), b = edge(P[v], P[u], v);
+      var crit = c.float[u] === 0 && (v === "END" ? c.ef[u] === c.finish : c.float[v] === 0 && c.es[v] === c.ef[u]);
+      var dx = b[0] - a[0], dy = b[1] - a[1], L = Math.sqrt(dx * dx + dy * dy), ux = dx / L, uy = dy / L, h = crit ? 9 : 7;
+      var base = [b[0] - ux * h, b[1] - uy * h];
+      s += '<path d="M' + a[0].toFixed(1) + " " + a[1].toFixed(1) + "L" + base[0].toFixed(1) + " " + base[1].toFixed(1) + '" stroke="' + (crit ? "#ffcc00" : "#5f5f5f") + '" stroke-width="' + (crit ? 5 : 2) + '" stroke-linecap="round"/>' +
+        '<polygon points="' + b[0].toFixed(1) + "," + b[1].toFixed(1) + " " + (base[0] - uy * h * 0.6).toFixed(1) + "," + (base[1] + ux * h * 0.6).toFixed(1) + " " + (base[0] + uy * h * 0.6).toFixed(1) + "," + (base[1] - ux * h * 0.6).toFixed(1) + '" fill="' + (crit ? "#ffcc00" : "#5f5f5f") + '"/>';
+    });
+    ORDER.forEach(function (k) {
+      var x = P[k][0], y = P[k][1], crit = c.float[k] === 0, d = delay[k] || 0;
+      s += '<rect x="' + (x - BW / 2) + '" y="' + (y - BH / 2) + '" width="' + BW + '" height="' + BH + '" rx="8" fill="' + (crit ? "#ffcc00" : "#fff") + '" stroke="#222" stroke-width="' + (crit ? 2.5 : 1.5) + '"/>';
+      if (opt.active === k) s += '<rect class="pulse" x="' + (x - BW / 2 - 4) + '" y="' + (y - BH / 2 - 4) + '" width="' + (BW + 8) + '" height="' + (BH + 8) + '" rx="11" fill="none" stroke="#2f7d6b" stroke-width="3.5"/>';
+      s += '<text x="' + (x - 12) + '" y="' + (y + 6) + '" text-anchor="middle" font-weight="700" font-size="18" fill="#222">' + k + "</text>" +
+        '<text x="' + (x + 11) + '" y="' + (y + 5) + '" text-anchor="middle" font-weight="' + (d ? 700 : 500) + '" font-size="13" fill="' + (d ? "#b8452f" : "#222") + '">' + c.dur[k] + " d</text>";
+      if (d) s += '<rect x="' + (x + BW / 2 - 20) + '" y="' + (y - BH / 2 - 8) + '" width="26" height="15" rx="7.5" fill="#b8452f"/><text x="' + (x + BW / 2 - 7) + '" y="' + (y - BH / 2 + 3) + '" text-anchor="middle" font-weight="700" font-size="10.5" fill="#fff">+' + d + "</text>";
+      if (marks[k]) s += '<circle cx="' + (x - BW / 2 + 2) + '" cy="' + (y - BH / 2 + 2) + '" r="6.5" fill="' + (marks[k] === "clear" ? "#2f7d6b" : marks[k] === "planb" ? "#ffcc00" : "#b8452f") + '" stroke="#222" stroke-width="1.5"/>';
+      s += '<text x="' + x + '" y="' + (y + BH / 2 + 12) + '" text-anchor="middle" font-size="10.5" font-weight="' + (crit ? 700 : 500) + '" fill="' + (crit ? "#222" : "#5f5f5f") + '">' + (crit ? "critical" : "float " + c.float[k]) + "</text>";
+    });
+    s += '<circle cx="' + P.END[0] + '" cy="' + P.END[1] + '" r="' + ER + '" fill="#222"/><text x="' + P.END[0] + '" y="' + (P.END[1] + 6) + '" text-anchor="middle" font-weight="700" font-size="17" fill="' + (c.finish > CPM ? "#ffcc00" : "#fff") + '">' + c.finish + '</text><text x="' + P.END[0] + '" y="' + (P.END[1] - ER - 5) + '" text-anchor="middle" font-size="10.5" font-weight="600" fill="#5f5f5f">Finish</text>';
+    return '<svg class="net" viewBox="0 0 360 186" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Schedule network. Finish day ' + c.finish + ". Critical path " + c.path + '.">' + s + "</svg>";
+  };
+})();
+
+function d10(dark, label) {
+  var bg = dark ? "#222" : "#ffcc00", face = dark ? "#3a3a3a" : "#ffe066", edge = dark ? "#5f5f5f" : "#b38f00", fg = dark ? "#ffcc00" : "#222";
+  return '<svg viewBox="0 0 80 80" aria-hidden="true"><polygon points="40,3 73,27 67,58 40,77 13,58 7,27" fill="' + bg + '" stroke="#222" stroke-width="3" stroke-linejoin="round"/>' +
+    '<polygon points="40,13 60,40 40,62 20,40" fill="' + face + '"/><path d="M40 3v10M73 27l-13 13M67 58l-27 4M13 58l27 4M7 27l13 13M40 62v15" stroke="' + edge + '" stroke-width="1.5"/>' +
+    '<text x="40" y="47" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, Arial, sans-serif" font-weight="800" font-size="21" fill="' + fg + '">' + label + "</text></svg>";
+}
+
+/* ---------- page ---------- */
+if (typeof document !== "undefined") (function () {
+  var state = { v: 4, view: "home", promise: 35, name: "", log: [], pick: "", revealed: false, sent: false };
+  var busy = false, choices = {};
+  var $ = function (id) { return document.getElementById(id); };
+  var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var room = ROOM;
+  try { var m = /[?&]room=([A-Za-z0-9_-]{3,40})/.exec(location.search); if (m) room = m[1]; } catch (err) {}
+  var TOPIC = "https://ntfy.sh/maya-planb-" + room;
+
+  function risk(id) { return RISKS.filter(function (r) { return r.id === id; })[0]; }
+  function days(n) { return n + (n === 1 ? " day" : " days"); }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function now() { return cpm(delaysOf(state.log)); }
+  function mark(e) { return e.hit ? "hit" : e.opt === "safe" ? "planb" : "clear"; }
+  function marks() { var mk = {}; state.log.forEach(function (e) { mk[e.act] = mark(e); }); return mk; }
+  function show(view) {
+    state.view = view;
+    ["home", "play", "result", "board"].forEach(function (v) { $("v-" + v).hidden = v !== view; });
+    $("step").textContent = view === "home" ? "Plan" : view === "play" ? "Card " + Math.min(state.log.length + (state.revealed ? 0 : 1), 6) + "/6" : view === "result" ? "Result" : "Board";
+  }
+  function push(e) {                                   // record what one resolved card did to the schedule
+    var before = now();
+    e.floatBefore = before.float[e.act];
+    state.log.push(e);
+    var after = now();
+    e.impact = after.finish - before.finish;
+    e.newPath = after.path !== before.path ? after.path : "";
+  }
+
+  /* --- home --- */
+  function renderHome() {
+    $("net-home").innerHTML = NET({});
+    $("promise").innerHTML = PROMISES.map(function (d) {
+      var c = d - CPM;
+      return '<button type="button" data-day="' + d + '" aria-pressed="' + (state.promise === d) + '"><i>Day</i><b>' + d + "</b><small>" + (c ? "+" + c + " days" : "no extra") + "</small></button>";
+    }).join("");
+    var c = state.promise - CPM;
+    $("cont-note").textContent = c ? "Contingency: " + c + " days (promise minus CPM: " + state.promise + " − 32)." : "Contingency: 0 days. You are promising the CPM date.";
+    if ($("name").value !== state.name) $("name").value = state.name || "";
+    var open = state.log.length > 0 || state.pick !== "";           // a game is on the table: offer the way back to it
+    $("btn-continue").hidden = !open;
+    $("btn-continue").textContent = state.log.length === 6 && !state.revealed ? "See result" : "Continue";
+    $("btn-start").textContent = open ? "New game" : "Start building";
+  }
+  function clearGame() { state.log = []; state.pick = ""; state.revealed = false; state.sent = false; choices = {}; }
+  $("promise").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var d = +b.getAttribute("data-day");
+    if (d !== state.promise) { state.promise = d; clearGame(); }      // a new promise means a new game
+    renderHome();
+  });
+  $("btn-continue").addEventListener("click", function () {
+    if (state.log.length === 6 && !state.revealed) { show("result"); renderResult(); }
+    else { show("play"); renderPlay(false); }
+  });
+  $("name").addEventListener("input", function () { state.name = $("name").value.slice(0, 16); try { localStorage.setItem("planb-name", state.name); } catch (err) {} });
+  $("btn-home").addEventListener("click", function () { if (busy) return; show("home"); renderHome(); });
+  $("btn-board").addEventListener("click", function () { show("board"); boardStart(); });
+  function newGame() { clearGame(); show("play"); renderPlay(true); }
+  $("btn-start").addEventListener("click", newGame);
+
+  /* --- play --- */
+  function setDice(tens, ones, total, cls) {
+    $("d-tens").innerHTML = d10(true, tens); $("d-ones").innerHTML = d10(false, ones);
+    $("total").textContent = total; $("total").className = "total" + (cls ? " " + cls : "");
+  }
+  function optHtml(r, key, c) {
+    var safe = key === "safe", on = state.pick === key;
+    return '<button type="button" class="opt" data-opt="' + key + '" aria-pressed="' + on + '">' +
+      '<span class="tag">' + (safe ? "Mitigate" : "Accept") + "</span>" +
+      '<span class="lab">' + (safe ? r.safe : r.fast) + "</span>" +
+      '<span class="sure">' + (safe ? "+" + days(r.add) + " for sure" : "+0 days for sure") + "</span>" +
+      '<span class="rk">Risk <b>' + (safe ? SAFE_PCT : r.pct) + "%</b> → +" + r.full + " days</span></button>";
+  }
+  function impactText(r, e) {
+    if (!e.delay) return "No delay. The finish stays where it was.";
+    var parts = [];
+    if (e.add) parts.push("+" + e.add + " for the safe option");
+    if (e.hit) parts.push("+" + r.full + " for the hit");
+    var t = r.act + " takes " + parts.join(" and ") + ". ";
+    t += e.impact === e.delay ? "It is on the critical path: finish +" + days(e.impact) + "."
+      : e.impact === 0 ? "Float absorbs all of it: finish +0."
+      : "Float absorbs " + (e.delay - e.impact) + ": finish +" + days(e.impact) + ".";
+    if (e.newPath) t += " Critical path is now " + e.newPath + ".";
+    return t;
+  }
+  function renderPlay(deal) {
+    var idx = state.log.length, next = RISKS[idx], last = state.log[idx - 1], card = $("card");
+    var showing = state.revealed && last, r = showing ? risk(last.id) : next;
+    $("pro").textContent = "Day " + state.promise;
+    $("d-tens").className = "d10 a"; $("d-ones").className = "d10 b";
+    $("step").textContent = "Card " + (showing ? idx : idx + 1) + "/6";
+    if (!r) return;
+    var preview = delaysOf(state.log);
+    if (!showing && state.pick === "safe") preview[r.act] = (preview[r.act] || 0) + r.add;   // the sure days show up as soon as you pick
+    var c = cpm(preview), base = showing ? cpm(delaysOf(state.log.slice(0, -1))) : now();
+    $("net").innerHTML = NET(preview, { active: r.act, marks: marks() });
+    $("fin").textContent = "Day " + c.finish;
+    $("fin").className = c.finish > state.promise ? "late" : "";
+    var fl = base.float[r.act];
+    var head = '<div class="chead"><div class="cart"><div class="flip' + (showing ? " on" : "") + '"><div class="f">' + ART(r.id, state.pick === "safe" ? "planb" : "risk") + "</div>" +
+      '<div class="b">' + (showing ? ART(r.id, last.hit ? "hit" : last.opt === "safe" ? "planb" : "clear") + '<div class="stamp ' + (last.hit ? "hit" : "clear") + '">' + (last.hit ? "Hit" : "Clear") + "</div>" : "") + "</div></div></div>" +
+      '<div class="ctitle"><div class="chip">' + r.act + " · " + ACT[r.act].n + '</div><div class="nm">' + r.name + '</div><div class="fl">' +
+      (fl ? r.act + " has <b>" + days(fl) + " of float</b>" : r.act + " is <b>on the critical path</b>") + "</div></div></div>";
+    var body;
+    if (showing) {
+      body = '<div class="cbody"><div class="out"><div class="big">' + (last.hit ? r.hit : last.opt === "safe" ? r.safeClear : r.clear) +
+        " You rolled " + last.roll + "; it hits on " + last.pct + " or less.</div>" +
+        '<div class="imp ' + (last.impact ? "bad" : "good") + '">' + impactText(r, last) + "</div></div></div>";
+    } else {
+      body = '<div class="cbody"><div class="ask">How do you handle it?</div><div class="opts">' + optHtml(r, "fast", c) + optHtml(r, "safe", c) + "</div></div>";
+    }
+    card.className = "card" + (deal && !calm ? " deal" : "");
+    card.innerHTML = head + body;
+    var btn = $("btn-roll");
+    if (showing) {
+      setDice(last.tens === 0 ? "00" : last.tens * 10, last.ones, last.roll, last.hit ? "bad" : "ok");
+      btn.textContent = RISKS[idx] ? "Next card" : "See the result"; btn.className = "go gold"; btn.disabled = false;
+    } else {
+      setDice("00", "0", "?", "");
+      btn.textContent = state.pick ? "Roll the dice" : "Pick one"; btn.className = "go" + (state.pick ? " gold" : ""); btn.disabled = !state.pick;
+    }
+  }
+  $("card").addEventListener("click", function (e) {
+    var b = e.target.closest(".opt"); if (!b || busy || state.revealed) return;
+    state.pick = b.getAttribute("data-opt"); renderPlay(false);
+  });
+  function reveal(e) {
+    push(e); choices[e.id] = e.opt; state.revealed = true; state.pick = "";
+    renderPlay(false);
+    if (!calm) {
+      if (e.hit) $("card").classList.add("shake");
+      if (e.impact) $("fin").classList.add("bump");
+    }
+    busy = false;
+  }
+  $("btn-roll").addEventListener("click", function () {
+    if (busy) return;
+    var next = RISKS[state.log.length];
+    if (state.revealed) {
+      state.revealed = false;
+      if (!next) { show("result"); renderResult(); return; }
+      renderPlay(true); return;
+    }
+    if (!next || !state.pick) return;
+    var e = rollOne(next, state.pick, Math.random);
+    if (calm) { reveal(e); return; }
+    busy = true; $("btn-roll").disabled = true;
+    var tens = $("d-tens"), ones = $("d-ones"), t0 = Date.now(), tensDone = false, onesDone = false;
+    tens.className = "d10 a rolling"; ones.className = "d10 b rolling";
+    $("total").textContent = "?"; $("total").className = "total";
+    var iv = setInterval(function () {
+      var t = Date.now() - t0;
+      if (!tensDone) {
+        if (t > 800) { tensDone = true; tens.className = "d10 a land"; tens.innerHTML = d10(true, e.tens === 0 ? "00" : e.tens * 10); }
+        else tens.innerHTML = d10(true, Math.floor(Math.random() * 10) * 10 || "00");
+      }
+      if (!onesDone) {
+        if (t > 1250) { onesDone = true; ones.className = "d10 b land"; ones.innerHTML = d10(false, e.ones); }
+        else ones.innerHTML = d10(false, Math.floor(Math.random() * 10));
+      }
+      if (t > 1650) { clearInterval(iv); reveal(e); }
+    }, 70);
+  });
+
+  /* --- result --- */
+  function code() { return RISKS.map(function (r) { return choices[r.id] === "safe" ? "S" : "F"; }).join(""); }
+  function renderResult() {
+    var c = now(), late = c.finish - state.promise;
+    var hits = state.log.filter(function (e) { return e.hit; });
+    var slip = state.log.reduce(function (s, e) { return s + e.delay; }, 0), moved = c.finish - CPM;
+    var safes = state.log.filter(function (e) { return e.opt === "safe"; }).length;
+    $("finale-art").innerHTML = ART("finale", late > 0 ? "late" : "kept");
+    var v = $("verdict");
+    if (late <= 0) {
+      v.className = "verdict kept";
+      v.innerHTML = "<h3>Promise kept</h3><p>Opened on day " + c.finish + ". You promised day " + state.promise + "." + (late < 0 ? " " + cap(days(-late)) + " to spare." : "") + "</p>";
+    } else {
+      v.className = "verdict late";
+      v.innerHTML = "<h3>" + days(late) + " late</h3><p>Opened on day " + c.finish + ". You promised day " + state.promise + ". Damages: " + late + " × $1,500 = $" + (late * LD).toLocaleString("en-US") + ".</p>";
+    }
+    $("hand").innerHTML = state.log.map(function (e) {
+      var k = mark(e);
+      return '<div class="mini ' + k + '">' + ART(e.id, e.hit ? "hit" : e.opt === "safe" ? "planb" : "clear") + "<span>" + e.act + " +" + e.impact + "</span></div>";
+    }).join("");
+    $("lesson").textContent = "You played safe on " + safes + " of 6 cards. " + hits.length + (hits.length === 1 ? " risk" : " risks") + " hit. Activities slipped " + days(slip) + " in total, and the finish moved " + days(moved) + "." + (slip > moved ? " Float absorbed the rest." : "");
+    $("panel").className = "panel fit"; $("panel").innerHTML = NET(delaysOf(state.log), { marks: marks() });
+    $("btn-sim").disabled = false;
+    send(c.finish, late <= 0, hits.length);
+  }
+  function renderSim() {
+    var runs = simulate(1000, choices, Math.random), bare = simulate(1000, {}, Math.random);
+    var p = onTime(runs, state.promise), p0 = onTime(bare, state.promise);
+    var hi = Math.max(state.promise, Math.max.apply(null, runs)), lo = Math.min.apply(null, runs.concat([CPM])), counts = [], top = 0, sum = 0;
+    for (var d = lo; d <= hi; d++) counts.push(0);
+    runs.forEach(function (f) { counts[f - lo]++; sum += f; });
+    counts.forEach(function (n) { if (n > top) top = n; });
+    var bars = "", axis = "";
+    counts.forEach(function (n, i) {
+      var d = lo + i;
+      bars += '<div class="' + (d > state.promise ? "over" : "") + '" style="height:' + (n / top * 100) + '%" title="Day ' + d + ": " + n + ' runs"></div>';
+      axis += '<span class="' + (d === state.promise ? "p" : "") + '">' + (counts.length <= 12 || i % 2 === 0 || d === state.promise ? d : "") + "</span>";
+    });
+    $("panel").className = "panel sim";
+    $("panel").innerHTML = '<div class="simhead"><div class="pct' + (p < 0.8 ? " low" : "") + '">' + Math.round(p * 100) + "%</div><p>of 1,000 runs with your six choices finished by day " + state.promise + ". Average finish: day " + (sum / runs.length).toFixed(1) + ".</p></div>" +
+      '<div class="bars" role="img" aria-label="Finish day in 1,000 runs">' + bars + '</div><div class="axis">' + axis + "</div>" +
+      '<p class="compare">Green: finished by your promise. Red: late. Always taking the fast option: <b>' + Math.round(p0 * 100) + "%</b>.</p>";
+  }
+  $("btn-sim").addEventListener("click", renderSim);
+  $("btn-again").addEventListener("click", newGame);
+
+  /* --- class board: results travel through a public ntfy.sh channel --- */
+  function send(finish, kept, hits) {
+    if (state.sent) return;
+    state.sent = true;
+    var body = JSON.stringify({ v: 1, n: (state.name || "Player").slice(0, 16), p: state.promise, c: code(), f: finish, k: kept ? 1 : 0, h: hits });
+    $("sent").textContent = "Sending your result to the class board.";
+    try {
+      fetch(TOPIC, { method: "POST", body: body }).then(function (res) {
+        $("sent").textContent = res.ok ? "Your result is on the class board." : "The class board did not accept the result.";
+      }).catch(function () { $("sent").textContent = "The class board cannot be reached from here. Your result stays on this screen."; });
+    } catch (err) { $("sent").textContent = "The class board cannot be reached from here."; }
+  }
+  var board = { on: false, rows: {}, last: "", cutoff: 0, timer: null, es: null };
+  try { board.cutoff = +localStorage.getItem("planb-cutoff") || 0; } catch (err) {}
+  function boardTake(msg) {
+    if (!msg || msg.event !== "message" || !msg.message) return;
+    var d; try { d = JSON.parse(msg.message); } catch (err) { return; }
+    if (!d || d.v !== 1 || typeof d.f !== "number" || typeof d.p !== "number") return;
+    board.last = msg.id;
+    if (msg.time * 1000 < board.cutoff) return;
+    board.rows[msg.id] = { n: String(d.n || "Player").slice(0, 16), p: d.p, c: String(d.c || ""), f: d.f, k: d.k ? 1 : 0, t: msg.time };
+    boardRender();
+  }
+  function boardPoll() {
+    fetch(TOPIC + "/json?poll=1&since=" + (board.last || "12h")).then(function (res) { return res.text(); }).then(function (txt) {
+      txt.split("\n").forEach(function (line) { if (line) { try { boardTake(JSON.parse(line)); } catch (err) {} } });
+      $("b-status").textContent = "Live. Channel: " + room + ".";
+    }).catch(function () { $("b-status").textContent = "The board cannot reach ntfy.sh from this page. Open the game from its own web address."; });
+  }
+  function boardStart() {
+    boardRender();
+    if (board.on) return;
+    board.on = true;
+    boardPoll();
+    try {
+      board.es = new EventSource(TOPIC + "/sse");
+      board.es.onmessage = function (ev) { try { boardTake(JSON.parse(ev.data)); } catch (err) {} };
+      board.es.onopen = function () { $("b-status").textContent = "Live. Channel: " + room + "."; };
+    } catch (err) {}
+    board.timer = setInterval(function () { if (!board.es || board.es.readyState !== 1) boardPoll(); }, 15000);
+  }
+  function boardRender() {
+    var rows = Object.keys(board.rows).map(function (k) { return board.rows[k]; }).sort(function (a, b) { return a.t - b.t; });
+    var n = rows.length, kept = 0, sum = 0, pro = {}, safe = [0, 0, 0, 0, 0, 0], lo = CPM, hi = 40;
+    rows.forEach(function (r) { kept += r.k; sum += r.f; pro[r.p] = (pro[r.p] || 0) + 1; if (r.f > hi) hi = r.f; for (var i = 0; i < 6; i++) if (r.c.charAt(i) === "S") safe[i]++; });
+    $("b-n").textContent = n;
+    $("b-kept").textContent = n ? Math.round(kept / n * 100) + "%" : "0%";
+    $("b-avg").textContent = n ? "Day " + (sum / n).toFixed(1) : "Day 32";
+    var best = 35, bc = -1; Object.keys(pro).forEach(function (k) { if (pro[k] > bc) { bc = pro[k]; best = k; } });
+    $("b-pro").textContent = "Day " + best;
+    var counts = [], top = 1, bars = "", axis = "";
+    for (var d = lo; d <= hi; d++) counts.push(0);
+    rows.forEach(function (r) { if (r.f >= lo) counts[r.f - lo]++; });
+    counts.forEach(function (c) { if (c > top) top = c; });
+    counts.forEach(function (c, i) { bars += '<div style="height:' + (c / top * 100) + '%" title="Day ' + (lo + i) + ": " + c + '"></div>'; axis += "<span>" + (i % 2 === 0 ? lo + i : "") + "</span>"; });
+    $("b-bars").innerHTML = bars; $("b-axis").innerHTML = axis;
+    $("b-choices").innerHTML = RISKS.map(function (r, i) {
+      var pc = n ? Math.round(safe[i] / n * 100) : 0;
+      return '<div class="choice"><b>' + r.act + "</b><i><u style=\"width:" + pc + '%"></u></i><span>' + pc + "%</span></div>";
+    }).join("");
+    $("b-latest").innerHTML = rows.slice(-4).reverse().map(function (r) {
+      var nm = document.createElement("span"); nm.textContent = r.n;
+      return "<div>" + nm.innerHTML + ": promised day " + r.p + ", finished day " + r.f + (r.k ? ", kept" : ", late") + "</div>";
+    }).join("");
+  }
+  $("b-csv").addEventListener("click", function () {
+    var rows = Object.keys(board.rows).map(function (k) { return board.rows[k]; }).sort(function (a, b) { return a.t - b.t; });
+    var csv = "name,promise_day,finish_day,kept,choices_A_to_F\n" + rows.map(function (r) {
+      return '"' + r.n.replace(/^[=+\-@\s]+/, "").replace(/"/g, '""') + '",' + r.p + "," + r.f + "," + (r.k ? "yes" : "no") + "," + r.c.replace(/[^SF]/g, "");
+    }).join("\n") + "\n";
+    try {
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      a.download = "plan-b-class-results.csv";
+      document.body.appendChild(a); a.click(); a.remove();
+    } catch (err) {}
+  });
+  $("b-clear").addEventListener("click", function () {
+    board.cutoff = Date.now(); board.rows = {};
+    try { localStorage.setItem("planb-cutoff", String(board.cutoff)); } catch (err) {}
+    boardRender();
+  });
+
+  /* --- boot --- */
+  function start(saved) {
+    if (saved && saved.v === 4 && saved.promise) { state = saved; state.log = state.log || []; state.pick = state.pick || ""; state.log.forEach(function (e) { choices[e.id] = e.opt; }); }
+    try { if (!state.name) state.name = localStorage.getItem("planb-name") || ""; } catch (err) {}
+    renderHome();
+    var h = location.hash;
+    if (h.indexOf("#preview") === 0) {                 // layout checks only
+      var fake = function (id, opt, tens, ones) { var e = rollOne(risk(id), opt, function () { return 0; }); e.tens = tens; e.ones = ones; e.roll = tens * 10 + ones || 100; e.hit = e.roll <= e.pct; e.delay = e.add + (e.hit ? risk(id).full : 0); return e; };
+      state.log = []; push(fake("rock", "fast", 6, 2)); choices.rock = "fast";
+      if (h === "#preview-homeopen") { show("home"); renderHome(); return; }
+      if (h === "#preview-pick") { state.pick = "safe"; show("play"); renderPlay(false); return; }
+      push(fake("util", "fast", 1, 7)); choices.util = "fast"; state.revealed = true;
+      if (h === "#preview-out") { show("play"); renderPlay(false); return; }
+      push(fake("storm", "safe", 4, 4)); push(fake("fill", "safe", 0, 3)); push(fake("timber", "fast", 7, 7)); push(fake("pave", "safe", 5, 5));
+      choices.storm = "safe"; choices.fill = "safe"; choices.timber = "fast"; choices.pave = "safe"; state.sent = true;
+      if (h === "#preview-result") { show("result"); renderResult(); return; }
+      if (h === "#preview-sim") { show("result"); renderResult(); renderSim(); return; }
+      if (h === "#preview-board") {
+        for (var i = 0; i < 23; i++) board.rows["x" + i] = { n: "Player " + (i + 1), p: [32, 35, 35, 37, 37, 37, 39][i % 7], c: ["FSSFSS", "FFFFFF", "SSSSSS", "FSSSFS", "FSFFSS"][i % 5], f: 32 + (i * 7) % 11, k: i % 3 ? 1 : 0, t: i };
+        show("board"); boardRender(); return;
+      }
+    }
+    if (/[?&]board\b/.test(location.search) || h === "#board") { show("board"); boardStart(); return; }
+    if (state.view === "play") { show("play"); renderPlay(false); }
+    else if (state.view === "result") { show("result"); renderResult(); }
+    else show("home");
+  }
+  var hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(function () { return state; });
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>
